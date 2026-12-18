@@ -1,0 +1,125 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="segmented" role="group" aria-label="Type">
+    @for (k of kinds; track k.value) {
+      <button
+        type="button"
+        [class]="'k-' + k.value"
+        [class.active]="kind === k.value"
+        (click)="setKind(k.value)"
+      >
+        {{ k.label }}
+      </button>
+    }
+  </div>
+
+  <div class="row">
+    <label class="grow">
+      Name
+      <input formControlName="name" [placeholder]="nameHints[kind]" />
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <small class="err">Name is required</small>
+      }
+    </label>
+    <label>
+      Amount
+      <input type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" placeholder="0" />
+      @if (form.controls.amount.touched && form.controls.amount.invalid) {
+        <small class="err">Enter an amount above 0 with at most 2 decimals</small>
+      }
+    </label>
+  </div>
+
+  <div class="row">
+    <label class="grow">
+      {{ kind === 'income' ? 'Into account' : 'From account' }}
+      <select formControlName="account_id">
+        @for (a of store.accounts(); track a.id) {
+          <option [ngValue]="a.id">{{ a.name }}</option>
+        }
+      </select>
+    </label>
+    @if (kind === 'transfer') {
+      <label class="grow">
+        To account
+        <select formControlName="to_account_id">
+          @for (a of store.accounts(); track a.id) {
+            <option [ngValue]="a.id">{{ a.name }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+  @if (kind === 'transfer' && form.errors?.['sameAccount']) {
+    <small class="err">Choose two different accounts</small>
+  }
+  @if (kind === 'transfer' && form.errors?.['transferTarget']) {
+    <small class="err">Add a savings or stock account first (Accounts tab)</small>
+  }
+
+  <div class="row">
+    <label>
+      Repeats
+      <select formControlName="recurrence">
+        @for (r of recurrences; track r.value) {
+          <option [ngValue]="r.value">{{ r.label }}</option>
+        }
+      </select>
+    </label>
+    @if (form.controls.recurrence.value !== 'once') {
+      <label class="every">
+        Every
+        <span class="inline">
+          <input type="number" min="1" max="366" step="1" formControlName="interval" />
+          {{ unitLabel }}
+        </span>
+        @if (form.controls.interval.touched && form.controls.interval.invalid) {
+          <small class="err">Whole number from 1 to 366</small>
+        }
+      </label>
+    }
+  </div>
+
+  <div class="row">
+    <label class="grow">
+      {{ form.controls.recurrence.value === 'once' ? 'Date' : 'Starts' }}
+      <input type="date" formControlName="start_date" />
+      @if (form.controls.start_date.touched && form.controls.start_date.invalid) {
+        <small class="err">Choose a date</small>
+      }
+    </label>
+    @if (form.controls.recurrence.value !== 'once') {
+      <label class="grow">
+        <span>Ends <span class="opt">(optional)</span></span>
+        <input type="date" formControlName="end_date" />
+      </label>
+    }
+  </div>
+  @if (transferDateError; as msg) {
+    <small class="err">{{ msg }}</small>
+  }
+  @if (form.errors?.['endBeforeStart']) {
+    <small class="err">End date must be on or after the start date</small>
+  }
+
+  @if (summary) {
+    <p class="summary">{{ summary }}</p>
+  }
+
+  <label>
+    <span>Note <span class="opt">(optional)</span></span>
+    <textarea formControlName="note" rows="2"></textarea>
+  </label>
+
+  @if (error(); as err) {
+    <p class="err" role="alert">{{ err }}</p>
+  }
+
+  <div class="actions">
+    @if (flow()) {
+      <button type="button" class="danger" (click)="remove()">Delete</button>
+    }
+    <span class="spacer"></span>
+    <button type="button" (click)="cancelled.emit()">Cancel</button>
+    <button type="submit" class="primary" [disabled]="saving()">Save</button>
+  </div>
+</form>

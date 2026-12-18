@@ -1,0 +1,69 @@
+<div class="weekdays">
+  @for (d of weekdays; track d) {
+    <div>{{ d }}</div>
+  }
+</div>
+
+<div class="weeks">
+  @for (week of layout(); track week.days[0]) {
+    <div class="week">
+      @for (day of week.days; track day; let i = $index) {
+        <div
+          class="cell"
+          [style.grid-column]="i + 1"
+          [class.outside]="!inMonth(day)"
+          [class.selected]="isSelected(day)"
+          [class.weekend]="i >= 5"
+          (mousedown)="startDrag(day, $event)"
+          (mouseenter)="store.extendSelect(day)"
+          (dblclick)="createEvent.emit({ start: day, end: day })"
+        >
+          <div class="cell-head">
+            <span class="num" [class.today]="day === today">{{ dayNumber(day) }}</span>
+            @if (store.showBalances() && store.dayBalances()[day]; as b) {
+              <span
+                class="balance"
+                [class.neg]="b.balance < 0"
+                [class.up]="b.net > 0"
+                [class.down]="b.net < 0"
+                [title]="balanceTitle(b)"
+              >
+                <span class="full">{{ cellAmount(b.balance) }}</span>
+                <span class="short">{{ compactAmount(b.balance) }}</span>
+              </span>
+            }
+            @if (store.notes()[day]; as note) {
+              <span class="note-dot" [title]="note">✎</span>
+            }
+          </div>
+        </div>
+      }
+
+      @for (seg of week.segments; track seg.event.id) {
+        <button
+          type="button"
+          class="bar"
+          [class.done]="seg.event.completed"
+          [class.cont-before]="seg.continuesBefore"
+          [class.cont-after]="seg.continuesAfter"
+          [style.grid-column]="seg.col + ' / span ' + seg.span"
+          [style.grid-row]="seg.lane + 2"
+          [style.--c]="seg.event.color"
+          [title]="seg.event.title"
+          (mousedown)="$event.stopPropagation()"
+          (click)="onBarClick(seg.event, $event)"
+        >
+          {{ barLabel(seg.event) }}
+        </button>
+      }
+
+      @for (count of week.hidden; track $index) {
+        @if (count > 0) {
+          <span class="more" [style.grid-column]="$index + 1" [style.grid-row]="maxLanes + 2">
+            +{{ count }} more
+          </span>
+        }
+      }
+    </div>
+  }
+</div>

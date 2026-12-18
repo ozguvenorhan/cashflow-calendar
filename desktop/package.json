@@ -1,0 +1,34 @@
+{
+  "name": "cashflow-calendar-desktop",
+  "productName": "Cashflow Calendar",
+  "version": "0.1.0",
+  "description": "Cashflow Calendar desktop app: calendar, cash flow and stocks",
+  "main": "main.js",
+  "private": true,
+  "author": "ozguvenorhan",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "release": "electron-builder --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.ozguvenorhan.cashflowcalendar",
+    "productName": "Cashflow Calendar",
+    "publish": [{ "provider": "github", "owner": "ozguvenorhan", "repo": "cashflow-calendar" }],
+    "files": ["main.js", "package.json"],
+    "extraResources": [
+      { "from": "../backend/dist/planner-backend", "to": "backend" },
+      { "from": "../frontend/dist/frontend/browser", "to": "web" }
+    ],
+    "mac": { "target": ["dmg", "zip"], "identity": null, "category": "public.app-category.finance" },
+    "win": { "target": ["nsis"] },
+    "linux": { "target": ["AppImage"] }
+  }
+}

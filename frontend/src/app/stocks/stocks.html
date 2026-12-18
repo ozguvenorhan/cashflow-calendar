@@ -1,0 +1,314 @@
+<header class="head">
+  <div>
+    <h1>Stocks</h1>
+    <p class="sub">
+      NASDAQ ·
+      @if (store.watchlist()?.as_of; as asOf) {
+        closing prices as of {{ day(asOf) }}
+      } @else {
+        loading prices…
+      }
+    </p>
+  </div>
+  <div class="head-actions">
+    <button type="button" (click)="store.refreshNow()">Refresh prices</button>
+    <button type="button" class="primary" (click)="adding.set(true)">+ Follow a stock</button>
+  </div>
+</header>
+
+@if (store.error(); as message) {
+  <div class="error" role="alert">
+    {{ message }}
+    <button type="button" class="icon" (click)="store.error.set(null)" aria-label="Dismiss">×</button>
+  </div>
+}
+
+@if (store.watchlist(); as list) {
+  <!-- headline numbers -->
+  <section class="kpis" aria-label="Summary">
+    <div class="tile hero">
+      <span class="k">Value of my shares</span>
+      <strong class="hero-number">{{ usdWhole(list.total_value) }}</strong>
+      <span class="s">
+        @if (list.total_value > 0) {
+          at the latest closing prices
+        } @else {
+          Add your shares on a card below
+        }
+      </span>
+    </div>
+
+    @if (list.total_profit !== null && list.total_invested !== null) {
+      <div class="tile">
+        <span class="k">Profit</span>
+        <strong class="tile-value delta" [class]="trend(list.total_profit)">
+          <span aria-hidden="true">{{ arrow(list.total_profit) }}</span>
+          {{ signedUsd(list.total_profit) }}
+          @if (list.total_profit_pct !== null) {
+            <small>{{ signedPct(list.total_profit_pct) }}</small>
+          }
+        </strong>
+        <span class="s">on {{ usd(list.total_invested) }} put in</span>
+      </div>
+    } @else if (list.total_value > 0) {
+      <div class="tile">
+        <span class="k">Profit</span>
+        <strong class="tile-value muted">—</strong>
+        <span class="s">Add the money you put in to see it</span>
+      </div>
+    }
+
+    @if (store.closestToLow(); as c) {
+      <div class="tile">
+        <span class="k">Closest to its 1-year low</span>
+        <strong class="tile-value">{{ c.name }} <small>{{ c.symbol }}</small></strong>
+        <span class="s">
+          {{ pct(c.stats!.position * 100, 0) }} of the way up its range · {{ signedPct(c.stats!.above_low_pct) }} above the low
+        </span>
+      </div>
+    }
+  </section>
+
+  <!-- stocks I follow -->
+  <section aria-labelledby="mine">
+    <div class="section-head">
+      <h2 id="mine">My stocks</h2>
+      <!-- one control above all the charts it scopes -->
+      <div class="range-picker" role="group" aria-label="Chart range">
+        <span class="picker-label">Chart range</span>
+        @for (y of yearOptions; track y) {
+          <button
+            type="button"
+            [class.active]="store.years() === y"
+            [attr.aria-pressed]="store.years() === y"
+            [attr.aria-label]="y === 1 ? '1 year' : y + ' years'"
+            (click)="setYears(y)"
+          >{{ yearLabel(y) }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="cards">
+      @for (item of list.items; track item.id) {
+        <article class="card">
+          <header class="card-head">
+            <div class="who">
+              <h3>{{ item.name }}</h3>
+              <span class="sym">{{ item.symbol }}</span>
+              @if (item.sectors.length) {
+                <span class="sector-tags" [attr.aria-label]="'Sectors: ' + item.sectors.join(', ')">
+                  @for (tag of item.sectors; track tag) {
+                    <span class="sector-tag">{{ tag }}</span>
+                  }
+                </span>
+              }
+            </div>
+            <button type="button" class="icon quiet" (click)="unfollow(item)" [attr.aria-label]="'Stop following ' + item.name" title="Stop following">×</button>
+          </header>
+
+          @if (item.stats; as s) {
+            @let view = viewOf(item);
+            <div class="quote">
+              <strong class="price">{{ usd(s.price) }}</strong>
+              <span class="delta" [class]="trend(s.change_pct)">
+                <span aria-hidden="true">{{ arrow(s.change_pct) }}</span>
+                {{ signedPct(s.change_pct, 2) }} <small>({{ signedUsd(s.change) }}) on the day</small>
+              </span>
+            </div>
+
+            @if (view) {
+              @if (tables().has(item.id)) {
+                <div class="tableview" tabindex="0" [attr.aria-label]="item.name + ' closing prices, newest first'">
+                  <table>
+                    <thead><tr><th scope="col">Date</th><th scope="col" class="num">Close</th><th scope="col" class="num">Day</th></tr></thead>
+                    <tbody>
+                      @for (r of rows(view.points); track r.date) {
+                        <tr>
+                          <td>{{ day(r.date) }}</td>
+                          <td class="num">{{ usd(r.close) }}</td>
+                          <td class="num">{{ r.change === null ? '—' : signedPct(r.change, 2) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <app-price-chart [points]="view.points" [label]="item.name + ' closing price'" />
+              }
+
+              @if (view.range; as r) {
+                <div class="range">
+                  <div class="range-title">
+                    <span>{{ rangeTitle(view) }}</span>
+                    <span class="band">{{ band(r.position) }}</span>
+                  </div>
+                  <app-range-meter [low]="r.low" [high]="r.high" [price]="r.price" [lowDate]="r.lowDate" [highDate]="r.highDate" />
+                  <p class="gap">
+                    <strong>{{ pct(r.position * 100, 0) }}</strong> of the way up the range
+                    · <strong>{{ signedPct(r.aboveLowPct) }}</strong> above the low
+                    · {{ signedPct(r.belowHighPct) }} from the high
+                  </p>
+                  @if (view.short) {
+                    <p class="note">
+                      Prices only go back to {{ day(r.firstDay) }} ({{ r.days }} trading days), so this range covers just
+                      that period and says little yet.
+                    </p>
+                  }
+                </div>
+              }
+            }
+          } @else if (item.status === 'error') {
+            <p class="state err">
+              Couldn't load prices for {{ item.symbol }}.
+              <button type="button" (click)="store.refreshNow()">Try again</button>
+            </p>
+          } @else {
+            <p class="state">Loading prices…</p>
+          }
+
+          <!-- my purchases: shares and the money put in -->
+          <section class="holdings" [attr.aria-label]="'My ' + item.name + ' shares'">
+            <h4>My shares</h4>
+
+            @for (h of item.holdings; track h.id) {
+              <div class="purchase">
+                <label class="field">
+                  <span>Shares</span>
+                  <input
+                    #shares
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputmode="decimal"
+                    [value]="h.shares"
+                    (change)="saveHolding(h, shares, invested)"
+                    (keydown.enter)="shares.blur()"
+                  />
+                </label>
+                <label class="field">
+                  <span>Money put in</span>
+                  <span class="money">
+                    <span class="unit" aria-hidden="true">$</span>
+                    <input
+                      #invested
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="amount paid"
+                      [value]="h.invested ?? ''"
+                      (change)="saveHolding(h, shares, invested)"
+                      (keydown.enter)="invested.blur()"
+                    />
+                  </span>
+                </label>
+                <button type="button" class="icon quiet" (click)="removeHolding(item, h)" aria-label="Remove this purchase" title="Remove this purchase">×</button>
+
+                <p class="sum">
+                  @if (h.value !== null) {
+                    Worth <strong>{{ usd(h.value) }}</strong>
+                    @if (h.profit !== null && h.profit_pct !== null) {
+                      · <span class="delta" [class]="trend(h.profit)">
+                        <span aria-hidden="true">{{ arrow(h.profit) }}</span> {{ signedUsd(h.profit) }}
+                        <small>({{ signedPct(h.profit_pct) }})</small>
+                      </span>
+                    } @else {
+                      · <span class="muted">add the money put in to see the profit</span>
+                    }
+                  }
+                </p>
+              </div>
+            }
+
+            @if (drafts()[item.id]; as draft) {
+              <form class="purchase draft" (submit)="$event.preventDefault(); addDraft(item)">
+                <label class="field">
+                  <span>Shares</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputmode="decimal"
+                    placeholder="e.g. 10"
+                    [value]="draft.shares"
+                    (input)="typeDraft(item, 'shares', $any($event.target).value)"
+                  />
+                </label>
+                <label class="field">
+                  <span>Money put in</span>
+                  <span class="money">
+                    <span class="unit" aria-hidden="true">$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputmode="decimal"
+                      placeholder="amount paid"
+                      [value]="draft.invested"
+                      (input)="typeDraft(item, 'invested', $any($event.target).value)"
+                    />
+                  </span>
+                </label>
+                <div class="draft-actions">
+                  <button type="submit" class="primary">Add</button>
+                  <button type="button" (click)="closeDraft(item)">Cancel</button>
+                </div>
+                @if (draftErrors()[item.id]; as problem) {
+                  <p class="err" role="alert">{{ problem }}</p>
+                }
+              </form>
+            } @else {
+              @if (!item.holdings.length) {
+                <p class="muted">No shares entered yet.</p>
+              }
+              <button type="button" class="add-row" (click)="openDraft(item)">+ Add shares</button>
+            }
+
+            @if (item.holdings.length) {
+              <p class="total">
+                <span>{{ item.shares }} shares</span>
+                @if (item.invested !== null) {
+                  <span>put in {{ usd(item.invested) }}</span>
+                }
+                @if (item.value !== null) {
+                  <span>worth <strong>{{ usd(item.value) }}</strong></span>
+                }
+                @if (item.profit !== null && item.profit_pct !== null) {
+                  <span class="delta" [class]="trend(item.profit)">
+                    <span aria-hidden="true">{{ arrow(item.profit) }}</span> {{ signedUsd(item.profit) }}
+                    <small>({{ signedPct(item.profit_pct) }})</small>
+                  </span>
+                }
+              </p>
+              @if (item.holdings_without_cost) {
+                <p class="note">
+                  The profit leaves out {{ item.holdings_without_cost }}
+                  {{ item.holdings_without_cost === 1 ? 'purchase' : 'purchases' }} with no money put in yet.
+                </p>
+              }
+            }
+          </section>
+
+          @if (item.stats) {
+            <button type="button" class="quiet table-toggle" (click)="toggleTable(item)" [attr.aria-pressed]="tables().has(item.id)">
+              {{ tables().has(item.id) ? 'Show chart' : 'Show table' }}
+            </button>
+          }
+        </article>
+      } @empty {
+        <p class="empty">You aren't following any stocks yet. Use “Follow a stock”.</p>
+      }
+    </div>
+  </section>
+
+  <p class="more">
+    Looking for ideas?
+    <a routerLink="/near-lows">See the NASDAQ-100 companies that are near their 1-year low →</a>
+  </p>
+} @else if (!store.error()) {
+  <p class="state pad">Loading your stocks…</p>
+}
+
+@if (adding()) {
+  <app-add-stock-dialog (closed)="adding.set(false)" />
+}

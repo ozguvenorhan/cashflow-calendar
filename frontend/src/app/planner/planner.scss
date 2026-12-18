@@ -1,0 +1,158 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1rem 1.25rem;
+  box-sizing: border-box;
+  gap: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+}
+
+.nav {
+  flex: 1 0 auto; // never squeeze the title; the toolbar wraps instead
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  h2 {
+    margin: 0 0 0 0.75rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.money-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  select {
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+  }
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.view-toggle {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+
+  button {
+    padding: 0.3rem 0.85rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+
+    &.active,
+    &.active:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+    }
+  }
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-size: 0.9rem;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  :host {
+    height: auto;
+  }
+
+  main {
+    grid-template-columns: 1fr;
+  }
+
+  .nav {
+    flex: 1 1 100%;
+    order: 1; // month navigation on its own row below logo, toggle and New plan
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  overflow: hidden;
+
+  button {
+    width: 1.9rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
+  input {
+    width: 2.2rem;
+    border: 0;
+    border-inline: 1px solid var(--line);
+    border-radius: 0;
+    text-align: center;
+    background: none;
+    font: inherit;
+    appearance: textfield;
+    -moz-appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+  }
+}

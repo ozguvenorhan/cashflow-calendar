@@ -1,0 +1,152 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+
+<div class="dialog" role="dialog" aria-label="Cash flow">
+  <header class="head">
+    <h2>💰 Cash flow</h2>
+    <button type="button" class="icon" (click)="closed.emit()" aria-label="Close">×</button>
+  </header>
+
+  @if (editing(); as e) {
+    @if (e.type === 'flow') {
+      <h3 class="form-title">{{ e.flow ? 'Edit ' + e.flow.name : 'New item' }}</h3>
+      <app-flow-form
+        [flow]="e.flow"
+        [preset]="e.preset"
+        [saving]="saving()"
+        [error]="formError()"
+        (saved)="onFlowSaved($event)"
+        (deleted)="onFlowDeleted($event)"
+        (cancelled)="finishEditing()"
+      />
+    } @else {
+      <h3 class="form-title">{{ e.account ? 'Edit account' : 'New account' }}</h3>
+      <form class="form" [formGroup]="accountForm" (ngSubmit)="saveAccount(e.account)">
+        <div class="row">
+          <label class="grow">
+            Name
+            <input formControlName="name" placeholder="e.g. Savings, Stocks" />
+            @if (accountForm.controls.name.touched && accountForm.controls.name.invalid) {
+              <small class="err">Name is required</small>
+            }
+          </label>
+          <label class="grow">
+            Type
+            <select formControlName="kind">
+              @for (k of accountKinds; track k.value) {
+                <option [ngValue]="k.value">{{ k.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="grow">
+            Starting balance
+            <input type="number" step="0.01" formControlName="opening_balance" />
+            @if (accountForm.controls.opening_balance.touched && accountForm.controls.opening_balance.invalid) {
+              <small class="err">Enter an amount with at most 2 decimals</small>
+            }
+          </label>
+          <label class="grow">
+            On date
+            <input type="date" formControlName="opening_date" />
+            @if (accountForm.controls.opening_date.touched && accountForm.controls.opening_date.invalid) {
+              <small class="err">Choose a date</small>
+            }
+          </label>
+        </div>
+        <div class="row">
+          <label class="grow">
+            Who can see it
+            <select formControlName="shared">
+              <option [ngValue]="false">Private – only me</option>
+              <option [ngValue]="true">Common – all registered users</option>
+            </select>
+          </label>
+        </div>
+        @if (e.account?.shared) {
+          <p class="summary">Common accounts can't be made private again, because others may use them.</p>
+        } @else if (accountForm.controls.shared.value) {
+          <p class="summary">Everyone registered will see this account and can add or change its items.</p>
+        }
+        <p class="summary">
+          Balances are calculated from this date; items before it don't change this account.
+        </p>
+        @if (formError(); as err) {
+          <p class="err" role="alert">{{ err }}</p>
+        }
+        <div class="actions">
+          @if (e.account) {
+            <button type="button" class="danger" (click)="deleteAccount(e.account)">Delete</button>
+          }
+          <span class="spacer"></span>
+          <button type="button" (click)="finishEditing()">Cancel</button>
+          <button type="submit" class="primary" [disabled]="saving()">Save</button>
+        </div>
+      </form>
+    }
+  } @else {
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" [class.active]="tab() === 'flows'" (click)="tab.set('flows')">
+        Income &amp; expenses
+      </button>
+      <button type="button" role="tab" [class.active]="tab() === 'accounts'" (click)="tab.set('accounts')">
+        Accounts
+      </button>
+    </div>
+
+    @if (tab() === 'flows') {
+      <div class="add-row">
+        <button type="button" class="k-income" (click)="newFlow('income')">+ Income</button>
+        <button type="button" class="k-expense" (click)="newFlow('expense')">+ Expense</button>
+        <button type="button" class="k-transfer" (click)="newFlow('transfer')">+ Move money</button>
+      </div>
+
+      <div class="list">
+        @for (g of groups; track g.kind) {
+          <section>
+            <h4>{{ g.title }}</h4>
+            @for (f of flowsByKind()[g.kind]; track f.id) {
+              <button type="button" class="item" [style.--c]="f.color" (click)="editFlow(f)">
+                <span class="item-main">
+                  <span class="item-name">{{ f.name }}</span>
+                  <span class="item-sub">
+                    {{ summary(f) }} ·
+                    @if (f.kind === 'transfer') {
+                      {{ accountName(f.account_id) }} → {{ accountName(f.to_account_id) }}
+                    } @else {
+                      {{ accountName(f.account_id) }}
+                    }
+                  </span>
+                </span>
+                <span class="item-amount" [class]="'k-' + f.kind">{{ signedAmount(f) }}</span>
+              </button>
+            } @empty {
+              <p class="empty">Nothing yet.</p>
+            }
+          </section>
+        }
+      </div>
+
+      <footer class="totals">
+        <span>Per month (average):</span>
+        <span class="k-income">{{ formatSigned(monthly().income) }}</span>
+        <span class="k-expense">{{ formatSigned(-monthly().expense) }}</span>
+        <strong [class.neg]="monthly().net < 0">= {{ formatSigned(monthly().net) }}</strong>
+      </footer>
+    } @else {
+      <div class="add-row">
+        <button type="button" (click)="editAccount(null)">+ Add account</button>
+      </div>
+      <div class="list">
+        @for (a of store.accounts(); track a.id) {
+          <button type="button" class="item" [style.--c]="a.color" (click)="editAccount(a)">
+            <span class="item-main">
+              <span class="item-name">{{ a.name }}</span>
+              <span class="item-sub">{{ a.shared ? 'Common' : 'Private' }} · {{ accountKindLabel(a.kind) }} · starts with {{ openingLabel(a) }}</span>
+            </span>
+          </button>
+        }
+      </div>
+    }
+  }
+</div>

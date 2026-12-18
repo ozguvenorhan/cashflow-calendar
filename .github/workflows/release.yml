@@ -1,0 +1,46 @@
+# Builds the desktop installers and publishes them as a GitHub Release (the app updates itself
+# from there). Start it by pushing a tag:  git tag v0.1.1 && git push origin v0.1.1
+# Keep desktop/package.json "version" equal to the tag (without the v).
+name: Release desktop app
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+
+      - name: Build the Angular app
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the backend executable
+        working-directory: backend
+        shell: bash
+        run: |
+          pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm --name planner-backend --collect-submodules uvicorn --collect-data tzdata --hidden-import app.main desktop_main.py
+
+      - name: Build and publish the installer
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci
+          npx electron-builder --publish always

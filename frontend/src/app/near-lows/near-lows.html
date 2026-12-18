@@ -1,0 +1,186 @@
+<header class="head">
+  <div>
+    <h1>Near {{ rangeName() }} low</h1>
+    <p class="sub">
+      NASDAQ-100 ·
+      @if (store.discover()?.as_of; as asOf) {
+        closing prices as of {{ day(asOf) }}
+      } @else {
+        loading prices…
+      }
+    </p>
+  </div>
+</header>
+
+<p class="lead">
+  The 100 largest non-financial NASDAQ companies, ranked by how close their price is to the lowest close of the last
+  {{ store.years() === 1 ? 'year' : store.years() + ' years' }}. “In range” is how far up the low-to-high range the price
+  sits: 0% is at the low, 100% at the high.
+</p>
+
+@if (store.error(); as message) {
+  <div class="error" role="alert">
+    {{ message }}
+    <button type="button" class="icon" (click)="store.error.set(null)" aria-label="Dismiss">×</button>
+  </div>
+}
+
+<!-- one filter row, above the table it scopes -->
+<div class="filters">
+  <!-- the same range as on the Stocks page: change it in either place -->
+  <div class="range-picker" role="group" aria-label="Chart range">
+    <span class="picker-label">Chart range</span>
+    @for (y of yearOptions; track y) {
+      <button
+        type="button"
+        [class.active]="store.years() === y"
+        [attr.aria-pressed]="store.years() === y"
+        [attr.aria-label]="y === 1 ? '1 year' : y + ' years'"
+        (click)="setYears(y)"
+      >{{ y }}Y</button>
+    }
+  </div>
+  <label>
+    Company size
+    <select [value]="store.minCap() ?? ''" (change)="onCap($any($event.target).value)">
+      @for (o of capOptions; track o.label) {
+        <option [value]="o.value ?? ''" [selected]="o.value === store.minCap()">{{ o.label }}</option>
+      }
+    </select>
+  </label>
+  @if (store.discover(); as d) {
+    @if (d.total) {
+      <span class="count">{{ d.total }} {{ d.total === 1 ? 'company' : 'companies' }}</span>
+    }
+  }
+
+  <!-- several sectors can be chosen: a company is listed if it is in any of them -->
+  <div class="sectors" role="group" aria-label="Sector">
+    <span class="filter-label">Sector</span>
+    @for (s of sectorChips(); track s.name) {
+      <button
+        type="button"
+        class="chip"
+        [class.on]="isChosen(s.name)"
+        [attr.aria-pressed]="isChosen(s.name)"
+        (click)="store.toggleSector(s.name)"
+      >{{ s.name }} <small>{{ s.count }}</small></button>
+    }
+    @if (store.sectors().length) {
+      <button type="button" class="chip clear" (click)="store.clearSectors()">Clear</button>
+    }
+    <span class="hint">
+      @if (store.sectors().length > 1) {
+        Companies in any of the {{ store.sectors().length }} chosen sectors.
+      } @else {
+        Choose one or more. A company can be in several, like NVIDIA in AI and Chips.
+      }
+    </span>
+  </div>
+</div>
+
+@if (store.discover(); as d) {
+  @if (d.loading || d.loaded < d.universe_total || !d.universe_total) {
+    <div class="progress" role="status">
+      <progress [value]="d.loaded" [max]="d.universe_total || 100"></progress>
+      <span>Loading market data… {{ d.loaded }} of {{ d.universe_total || '…' }} companies</span>
+    </div>
+  }
+
+  @if (d.items.length) {
+    <div class="tablewrap">
+      <table class="ranking">
+        <caption class="sr">NASDAQ-100 companies closest to their {{ rangeName() }} low</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="num rank">#</th>
+            <th scope="col">Company</th>
+            <th scope="col" class="hide-sm">Sector</th>
+            <th scope="col" class="num hide-sm">Size</th>
+            <th scope="col" class="num">Price</th>
+            <th scope="col" class="range-col">{{ rangeName() }} range (low → high)</th>
+            <th scope="col" class="num">Above low</th>
+            <th scope="col" class="num">In range</th>
+            <th scope="col" class="hide-md">Last {{ store.years() === 1 ? 'year' : store.years() + ' years' }}</th>
+            <th scope="col"><span class="sr">Follow or unfollow</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of d.items; track r.symbol) {
+            <tr [class.followed]="r.followed">
+              <td class="num rank">{{ r.rank }}</td>
+              <th scope="row" class="co">
+                <span class="co-name">{{ r.name }}</span>
+                <span class="tags">
+                  <span class="sym">{{ r.symbol }}</span>
+                  @if (r.followed) {
+                    <span class="following">✓ Following</span>
+                  }
+                </span>
+              </th>
+              <td class="hide-sm">
+                <span class="sector-tags">
+                  @for (tag of r.sectors; track tag) {
+                    <span class="sector-tag">{{ tag }}</span>
+                  } @empty {
+                    <span class="muted">—</span>
+                  }
+                </span>
+              </td>
+              <td class="num hide-sm">{{ cap(r.market_cap) }}</td>
+              <td class="num">
+                {{ usd(r.stats.price) }}
+                <span class="delta small" [class]="trend(r.stats.change_pct)">
+                  <span aria-hidden="true">{{ arrow(r.stats.change_pct) }}</span> {{ signedPct(r.stats.change_pct, 1) }}
+                </span>
+              </td>
+              <td class="range-col">
+                <app-range-meter size="sm" [low]="r.stats.low" [high]="r.stats.high" [price]="r.stats.price" />
+              </td>
+              <td class="num strong">{{ signedPct(r.stats.above_low_pct) }}</td>
+              <td class="num strong">{{ pct(r.stats.position * 100, 0) }}</td>
+              <td class="hide-md"><app-sparkline [values]="r.spark" [label]="r.name + ' price over the last ' + (store.years() === 1 ? 'year' : store.years() + ' years')" /></td>
+              <td class="action">
+                @if (r.followed) {
+                  <button type="button" class="unfollow" [disabled]="busy().has(r.symbol)" (click)="toggleFollow(r)" [attr.aria-label]="'Unfollow ' + r.name">Unfollow</button>
+                } @else {
+                  <button type="button" [disabled]="busy().has(r.symbol)" (click)="toggleFollow(r)" [attr.aria-label]="'Follow ' + r.name">+ Follow</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!d.loading && d.universe_total && d.loaded >= d.universe_total) {
+    <p class="empty">No company matches these filters. Try a smaller company size or fewer sectors.</p>
+  }
+
+  <!-- paging, below the table -->
+  @if (d.total) {
+    <nav class="pager" aria-label="Pages">
+      <label class="size">
+        Rows per page
+        <select [value]="d.page_size" (change)="onPageSize($any($event.target).value)">
+          @for (n of pageSizes; track n) {
+            <option [value]="n" [selected]="n === d.page_size">{{ n }}</option>
+          }
+        </select>
+      </label>
+      <span class="range-text" aria-live="polite">{{ showing() }}</span>
+      <div class="buttons">
+        <button type="button" (click)="store.goToPage(d.page - 1)" [disabled]="d.page <= 1" aria-label="Previous page">‹ Previous</button>
+        <span class="page-text">Page {{ d.page }} of {{ pages() }}</span>
+        <button type="button" (click)="store.goToPage(d.page + 1)" [disabled]="d.page >= pages()" aria-label="Next page">Next ›</button>
+      </div>
+    </nav>
+  }
+} @else if (!store.error()) {
+  <p class="state">Loading the market list…</p>
+}
+
+<p class="disclaimer">
+  Based on daily closing prices over the last {{ store.years() === 1 ? 'year' : store.years() + ' years' }}; companies with less history than that are left
+  out. Sitting near its low doesn't make a stock cheap, since prices can fall for good reasons. This is a screen, not
+  financial advice.
+</p>

@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.meter {
+  padding: 0 6px; // room for the marker at either end
+}
+
+.track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--viz-track);
+}
+
+.fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--viz-series);
+}
+
+// A marker with a 2px ring in the surface colour.
+.marker {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--viz-series);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.5rem -6px 0;
+  font-size: 0.78rem;
+  color: var(--viz-ink);
+
+  strong {
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    margin-left: 0.25rem;
+    color: var(--viz-muted);
+  }
+
+  .right {
+    text-align: right;
+  }
+}
+
+.sm {
+  .track {
+    height: 6px;
+  }
+
+  .marker {
+    width: 10px;
+    height: 10px;
+  }
+
+  .ends {
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+  }
+}

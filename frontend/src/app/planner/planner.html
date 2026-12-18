@@ -1,0 +1,78 @@
+<header class="toolbar">
+  <div class="nav">
+    <button type="button" (click)="goToday()">Today</button>
+    <button type="button" class="icon" (click)="step(-1)" [attr.aria-label]="'Previous ' + stepLabel()">‹</button>
+    <button type="button" class="icon" (click)="step(1)" [attr.aria-label]="'Next ' + stepLabel()">›</button>
+    <h2>{{ title() }}</h2>
+  </div>
+  <div class="money-tools">
+    <label class="switch" title="Show each day's end-of-day balance">
+      <input
+        type="checkbox"
+        [checked]="store.showBalances()"
+        (change)="store.setShowBalances($any($event.target).checked)"
+      />
+      Balances
+    </label>
+    @if (store.showBalances()) {
+      <select aria-label="Account shown" (change)="onBalanceAccount($any($event.target).value)">
+        @for (a of store.accounts(); track a.id) {
+          <option [value]="a.id" [selected]="store.balanceAccount() === a.id">{{ a.name }}</option>
+        }
+        @if (store.accounts().length > 1) {
+          <option value="all" [selected]="store.balanceAccount() === 'all'">All accounts</option>
+        }
+      </select>
+    }
+    <button type="button" (click)="cashDialog.set({ tab: 'flows' })">💰 Cash flow</button>
+  </div>
+  @if (store.view() === 'year') {
+    <div class="stepper" role="group" aria-label="Months per row" title="Months per row">
+      <button type="button" (click)="store.setMonthsPerRow(store.monthsPerRow() - 1)" [disabled]="store.monthsPerRow() <= min" aria-label="Fewer months per row">−</button>
+      <input
+        type="number"
+        [min]="min"
+        [max]="max"
+        [value]="store.monthsPerRow()"
+        (change)="store.setMonthsPerRow($any($event.target).valueAsNumber); $any($event.target).value = store.monthsPerRow()"
+        aria-label="Months per row"
+      />
+      <button type="button" (click)="store.setMonthsPerRow(store.monthsPerRow() + 1)" [disabled]="store.monthsPerRow() >= max" aria-label="More months per row">+</button>
+    </div>
+  }
+  <div class="view-toggle" role="group" aria-label="Calendar view">
+    <button type="button" [class.active]="store.view() === 'month'" (click)="store.setView('month')">Month</button>
+    <button type="button" [class.active]="store.view() === 'year'" (click)="store.setView('year')">Year</button>
+  </div>
+  <button type="button" class="primary" (click)="openCreate(store.selection())">+ New plan</button>
+</header>
+
+@if (store.error(); as error) {
+  <div class="error" role="alert">
+    {{ error }}
+    <button type="button" class="icon" (click)="store.error.set(null)" aria-label="Dismiss">×</button>
+  </div>
+}
+
+<main>
+  @if (store.view() === 'year') {
+    <app-calendar-year (createEvent)="openCreate($event)" />
+  } @else {
+    <app-calendar-month (createEvent)="openCreate($event)" (editEvent)="openEdit($event)" />
+  }
+  <app-day-panel (editEvent)="openEdit($event)" (openCash)="cashDialog.set($event)" />
+</main>
+
+@if (dialog(); as d) {
+  <app-event-dialog
+    [event]="d.event"
+    [range]="d.range"
+    (saved)="onSave($event)"
+    (deleted)="onDelete($event)"
+    (closed)="dialog.set(null)"
+  />
+}
+
+@if (cashDialog(); as start) {
+  <app-cashflow-dialog [start]="start" (closed)="cashDialog.set(null)" />
+}

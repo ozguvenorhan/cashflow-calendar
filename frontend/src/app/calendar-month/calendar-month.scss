@@ -1,0 +1,195 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: none;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  padding: 0 0 0.5rem;
+
+  div {
+    padding-left: 0.5rem;
+  }
+}
+
+.weeks {
+  flex: 1 0 auto; // never shrink below the rows' minimum; the host scrolls instead
+  display: grid;
+  // A week needs 124px (day number, three event lanes, "+N more"); shorter windows scroll.
+  grid-template-rows: repeat(6, minmax(124px, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 30px repeat(3, 22px) 18px 1fr;
+  row-gap: 2px;
+}
+
+.cell {
+  grid-row: 1 / -1;
+  min-width: 0;
+  container-type: inline-size;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background 0.1s;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.weekend {
+    background: var(--weekend);
+  }
+
+  &.outside {
+    background: var(--outside);
+
+    .num {
+      color: var(--faint);
+    }
+  }
+
+  &.selected {
+    background: var(--selected);
+  }
+}
+
+.cell-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 0;
+}
+
+.num {
+  font-size: 0.85rem;
+  font-weight: 500;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+
+  &.today {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+}
+
+// Small end-of-day balance next to the day number, like fares on a flight calendar.
+.balance {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.7rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+
+  &.up {
+    color: #059669;
+    font-weight: 700;
+  }
+
+  &.down {
+    color: #d97706;
+    font-weight: 700;
+  }
+
+  &.neg {
+    color: #dc2626;
+    font-weight: 700;
+  }
+}
+
+.balance .short {
+  display: none;
+}
+
+// Narrow cells: compact amounts (58k) instead of 58,000.
+@container (max-width: 100px) {
+  .balance .full {
+    display: none;
+  }
+
+  .balance .short {
+    display: inline;
+  }
+}
+
+.note-dot {
+  flex-shrink: 0;
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.num + .note-dot {
+  margin-left: auto;
+}
+
+.bar {
+  z-index: 1;
+  margin: 0 4px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--c);
+  color: #fff;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &.done {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+
+  &.cont-before {
+    margin-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  &.cont-after {
+    margin-right: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+.more {
+  z-index: 1;
+  padding-left: 8px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  pointer-events: none;
+}

@@ -1,0 +1,29 @@
+<div
+  class="meter"
+  [class.sm]="size() === 'sm'"
+  role="meter"
+  aria-valuemin="0"
+  aria-valuemax="100"
+  [attr.aria-valuenow]="percent().toFixed(1)"
+  [attr.aria-label]="description()"
+  [title]="description()"
+>
+  <div class="track">
+    <div class="fill" [style.width.%]="percent()"></div>
+    <span class="marker" [style.left.%]="percent()"></span>
+  </div>
+  <div class="ends">
+    <span>
+      <strong>{{ usd(low()) }}</strong>
+      @if (lowDate() && size() === 'md') {
+        <small>{{ day(lowDate()) }}</small>
+      }
+    </span>
+    <span class="right">
+      <strong>{{ usd(high()) }}</strong>
+      @if (highDate() && size() === 'md') {
+        <small>{{ day(highDate()) }}</small>
+      }
+    </span>
+  </div>
+</div>

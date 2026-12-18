@@ -1,0 +1,365 @@
+// Reuses the page frame of the Stocks page.
+:host {
+  display: block;
+  padding: 1.25rem 1.5rem 3rem;
+  box-sizing: border-box;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.head {
+  margin-bottom: 0.75rem;
+}
+
+.lead {
+  margin: 0 0 1.25rem;
+  max-width: 62rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--viz-ink);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-size: 0.9rem;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// One filter row, above the table it scopes.
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.9rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+}
+
+select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+// Sector buttons: one row under the other filters, always above the table they scope.
+.sectors {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  .filter-label {
+    margin-right: 0.2rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .hint {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+}
+
+.chip {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+
+  small {
+    margin-left: 0.2rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  &.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+
+    small {
+      color: rgb(255 255 255 / 0.8);
+    }
+  }
+
+  &.clear {
+    border-style: dashed;
+    color: var(--muted);
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.count {
+  padding-bottom: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.82rem;
+  color: var(--viz-ink);
+
+  progress {
+    width: 12rem;
+    height: 6px;
+    accent-color: var(--viz-series);
+  }
+}
+
+.state,
+.empty {
+  margin: 0;
+  padding: 1.5rem 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.tablewrap {
+  position: relative; // keeps the visually hidden headings inside the table's own scroll area
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.ranking {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+
+  th,
+  td {
+    padding: 0.65rem 0.8rem;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--line);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  tbody tr:hover > * {
+    background: var(--hover);
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rank {
+    width: 2.2rem;
+    color: var(--muted);
+  }
+
+  .strong {
+    font-weight: 700;
+  }
+
+  .range-col {
+    width: 15rem;
+    min-width: 11rem;
+  }
+
+  .co {
+    font-weight: 500;
+  }
+
+  .co-name {
+    display: block;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .action {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.tags {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.sym {
+  padding: 0.05rem 0.4rem;
+  border-radius: 5px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+// A text tag, so "following" never relies on colour alone.
+.following {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--viz-ink);
+}
+
+.unfollow {
+  background: none;
+  color: var(--muted);
+}
+
+// Direction is always an arrow + a sign as well as a colour.
+.delta {
+  font-size: 0.9rem;
+  font-weight: 600;
+
+  &.up {
+    color: var(--viz-up);
+  }
+
+  &.down {
+    color: var(--viz-down);
+  }
+
+  &.flat {
+    color: var(--muted);
+  }
+
+  &.small {
+    display: block;
+    font-size: 0.72rem;
+  }
+}
+
+// --- paging ---
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.9rem;
+
+  .size {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .range-text {
+    font-size: 0.82rem;
+    color: var(--viz-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .page-text {
+    font-size: 0.82rem;
+    color: var(--viz-ink);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.disclaimer {
+  margin: 1.25rem 0 0;
+  max-width: 62rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+@media (max-width: 1200px) {
+  .hide-md {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .hide-sm {
+    display: none;
+  }
+}
+
+.range-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  .picker-label {
+    margin-right: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  button {
+    min-width: 2.6rem;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.82rem;
+
+    &.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  }
+}

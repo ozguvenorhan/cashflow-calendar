@@ -1,0 +1,133 @@
+<header>
+  <h2>{{ title() }}</h2>
+  @if (!isSingleDay()) {
+    <p class="sub">{{ dayCount() }} days selected</p>
+  }
+</header>
+
+@if (store.showBalances()) {
+  <section class="budget">
+    <h3>Budget · {{ isSingleDay() ? 'end of day' : 'over ' + dayCount() + ' days' }}</h3>
+
+    @if (!store.selectionReady()) {
+      <p class="empty">Loading…</p>
+    } @else {
+      <table class="balances">
+        @if (!isSingleDay()) {
+          <tr class="col-head">
+            <th></th>
+            <th>Start</th>
+            <th>End</th>
+          </tr>
+        }
+        @for (r of accountRows(); track r.id) {
+          <tr>
+            <th scope="row">{{ r.name }}</th>
+            @if (!isSingleDay()) {
+              <td>{{ r.start === null ? '—' : formatMoney(r.start) }}</td>
+            }
+            <td [class.neg]="r.end !== null && r.end < 0">
+              {{ r.end === null ? '—' : formatMoney(r.end) }}
+              @if (r.net) {
+                <small [class.up]="r.net > 0" [class.down]="r.net < 0">{{ formatSigned(r.net) }}</small>
+              }
+            </td>
+          </tr>
+        }
+        @if (totalRow(); as t) {
+          <tr class="total">
+            <th scope="row">Total</th>
+            @if (!isSingleDay()) {
+              <td>{{ t.start === null ? '—' : formatMoney(t.start) }}</td>
+            }
+            <td [class.neg]="t.end < 0">{{ formatMoney(t.end) }}</td>
+          </tr>
+        }
+      </table>
+
+      @if (!isSingleDay() && itemRows().length) {
+        <p class="money-totals">
+          <span class="up">In {{ formatMoney(moneyTotals().income) }}</span>
+          <span class="down">Out {{ formatMoney(moneyTotals().expense) }}</span>
+          @if (moneyTotals().transfer) {
+            <span class="moved">Moved {{ formatMoney(moneyTotals().transfer) }}</span>
+          }
+        </p>
+      }
+
+      @for (row of itemRows(); track row.flowId) {
+        <button type="button" class="money-item" [style.--c]="row.color" (click)="editMoney(row.flowId)">
+          <span class="money-name">
+            {{ row.name }}
+            @if (row.count > 1) {
+              <small>×{{ row.count }}</small>
+            }
+            <small class="money-acc">{{ row.accounts }}</small>
+          </span>
+          <span class="money-amount" [class.up]="row.kind === 'income'" [class.down]="row.kind === 'expense'">
+            {{ row.kind === 'transfer' ? formatMoney(row.amount) : formatSigned(row.amount) }}
+          </span>
+        </button>
+      }
+    }
+
+    <div class="money-actions">
+      <button type="button" (click)="addMoney('income')">+ Income</button>
+      <button type="button" (click)="addMoney('expense')">+ Expense</button>
+      <button type="button" (click)="addMoney('transfer')" title="Move money between accounts">Transfer</button>
+    </div>
+  </section>
+}
+
+<section>
+  <h3>Plans</h3>
+  @for (e of store.selectedEvents(); track e.id) {
+    <div class="event" [class.done]="e.completed" [style.--c]="e.color">
+      <input
+        type="checkbox"
+        [checked]="e.completed"
+        (change)="store.toggleCompleted(e)"
+        title="Mark as done"
+      />
+      <button type="button" class="event-body" (click)="editEvent.emit(e)">
+        <span class="event-title">{{ e.title }}</span>
+        <span class="event-time">{{ timeLabel(e) }}</span>
+        @if (e.description) {
+          <span class="event-desc">{{ e.description }}</span>
+        }
+      </button>
+    </div>
+  } @empty {
+    <p class="empty">Nothing planned. Double-click a day or drag across days to plan.</p>
+  }
+</section>
+
+@if (isSingleDay()) {
+  <section class="notes">
+    <h3>
+      Notes
+      @if (dirty()) {
+        <span class="unsaved">unsaved</span>
+      }
+    </h3>
+    <textarea
+      rows="8"
+      [placeholder]="store.selectionReady() ? 'Write a note for this day…' : 'Loading…'"
+      [disabled]="!store.selectionReady()"
+      [value]="draft()"
+      (input)="draft.set($any($event.target).value)"
+      (blur)="saveNote()"
+      (keydown.meta.enter)="saveNote()"
+      (keydown.control.enter)="saveNote()"
+    ></textarea>
+    <div class="note-actions">
+      <span class="hint">Saves when you click away (or ⌘/Ctrl + Enter)</span>
+      @if (hasSavedNote()) {
+        <button type="button" class="danger" (mousedown)="$event.preventDefault()" (click)="deleteNote()">
+          Delete
+        </button>
+      }
+      <button type="button" [disabled]="!dirty()" (click)="saveNote()">Save</button>
+    </div>
+  </section>
+}

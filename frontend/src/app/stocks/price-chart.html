@@ -1,0 +1,65 @@
+<div class="wrap" [style.height.px]="height()">
+  @if (plot(); as p) {
+    <svg
+      [attr.width]="width()"
+      [attr.height]="height()"
+      role="img"
+      tabindex="0"
+      [attr.aria-label]="summary() + '. Use the arrow keys to read each day.'"
+      (pointermove)="move($event)"
+      (pointerleave)="active.set(null)"
+      (keydown)="key($event)"
+      (focus)="focused()"
+      (blur)="active.set(null)"
+    >
+      @for (t of p.yLabels; track t.pos) {
+        <line class="grid" [attr.x1]="margin.left" [attr.x2]="p.right" [attr.y1]="t.pos" [attr.y2]="t.pos" />
+        <text class="tick" [attr.x]="margin.left - 8" [attr.y]="t.pos" dy="0.32em" text-anchor="end">{{ t.label }}</text>
+      }
+      <line class="axis" [attr.x1]="margin.left" [attr.x2]="p.right" [attr.y1]="p.bottom" [attr.y2]="p.bottom" />
+      @for (t of p.xLabels; track t.pos) {
+        <text class="tick" [attr.x]="t.pos" [attr.y]="p.bottom + 17" [attr.text-anchor]="t.anchor">{{ t.label }}</text>
+      }
+
+      <path class="area" [attr.d]="p.area" />
+      <path class="line" [attr.d]="p.line" />
+
+      <!-- the extremes, labelled; everything else is on hover -->
+      <circle class="dot" [attr.cx]="p.low.x" [attr.cy]="p.low.y" r="4" />
+      <text
+        class="extreme"
+        [attr.x]="p.low.x + (p.low.x > width() / 2 ? -8 : 8)"
+        [attr.y]="p.low.y + (p.low.y > p.bottom - 20 ? -10 : 16)"
+        [attr.text-anchor]="p.low.x > width() / 2 ? 'end' : 'start'"
+      >Low {{ fmt(p.low.value) }}</text>
+
+      <circle class="dot" [attr.cx]="p.high.x" [attr.cy]="p.high.y" r="4" />
+      <text
+        class="extreme"
+        [attr.x]="p.high.x + (p.high.x > width() / 2 ? -8 : 8)"
+        [attr.y]="p.high.y + (p.high.y < margin.top + 14 ? 18 : -9)"
+        [attr.text-anchor]="p.high.x > width() / 2 ? 'end' : 'start'"
+      >High {{ fmt(p.high.value) }}</text>
+
+      @let end = p.plotted[p.plotted.length - 1];
+      <circle class="dot" [attr.cx]="end.x" [attr.cy]="end.y" r="4.5" />
+
+      @if (hover(); as h) {
+        <line class="cross" [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="margin.top" [attr.y2]="p.bottom" />
+        <circle class="dot" [attr.cx]="h.x" [attr.cy]="h.y" r="5" />
+      }
+    </svg>
+
+    @if (hover(); as h) {
+      <div class="tip" [style.left.px]="h.left" [style.top.px]="h.y" role="status">
+        <span class="tip-value"><span class="key"></span>{{ fmt(h.value) }}</span>
+        <span class="tip-label">{{ h.title }}</span>
+        @if (h.change) {
+          <span class="tip-label">{{ h.change }} on the day</span>
+        }
+      </div>
+    }
+  } @else {
+    <p class="empty">Not enough price history yet.</p>
+  }
+</div>
