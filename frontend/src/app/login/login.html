@@ -1,0 +1,24 @@
+<main class="card">
+  <div class="logo" aria-hidden="true">📅</div>
+  <h1>Planner</h1>
+  <p class="tagline">Your calendar, notes and cash flow in one place.</p>
+
+  @if (notice) {
+    <p class="notice" role="alert">
+      <strong>{{ notice }}</strong>
+      You were signed out. Choose a different account to continue.
+    </p>
+  }
+
+  <button type="button" class="signin" (click)="auth.signIn()">
+    <svg viewBox="0 0 21 21" width="18" height="18" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+    Sign in with Microsoft
+  </button>
+
+  <p class="privacy">Everything you add is private to your account.</p>
+</main>

@@ -1,0 +1,53 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+
+# Secrets / env (keep .env.example)
+.env
+.env.*
+!.env.example
+!.env.deploy.example
+
+# Local database dumps (contain real user data)
+backend/initial/
+
+# Generated dev environment (holds the Entra IDs)
+environment.local.ts
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Angular / Node
+node_modules/
+dist/
+out-tsc/
+.angular/
+bin/
+obj/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# Debug / logs / temp
+*.log
+logs/
+debug/
+*.tmp
+*.swp
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

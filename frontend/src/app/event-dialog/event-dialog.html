@@ -1,0 +1,82 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+
+<form class="dialog" [formGroup]="form" (ngSubmit)="submit()">
+  <h2>{{ event() ? 'Edit plan' : 'New plan' }}</h2>
+
+  <label>
+    Title
+    <input formControlName="title" placeholder="What are you planning?" autofocus />
+    @if (form.controls.title.touched && form.controls.title.invalid) {
+      <small class="err">Title is required</small>
+    }
+  </label>
+
+  <div class="row">
+    <label>
+      Start
+      <input type="date" formControlName="start_date" />
+    </label>
+    <label>
+      End
+      <input type="date" formControlName="end_date" />
+    </label>
+  </div>
+  @if (rangeInvalid) {
+    <small class="err">End date must be on or after the start date</small>
+  }
+
+  <label class="check">
+    <input type="checkbox" formControlName="all_day" />
+    All day
+  </label>
+
+  @if (!form.controls.all_day.value) {
+    <div class="row">
+      <label>
+        From
+        <input type="time" formControlName="start_time" />
+      </label>
+      <label>
+        To
+        <input type="time" formControlName="end_time" />
+      </label>
+    </div>
+  }
+
+  <div class="field">
+    <span>Color</span>
+    <div class="swatches">
+      @for (c of colors; track c) {
+        <button
+          type="button"
+          class="swatch"
+          [style.background]="c"
+          [class.active]="form.controls.color.value === c"
+          (click)="form.controls.color.setValue(c)"
+          [attr.aria-label]="'Color ' + c"
+        ></button>
+      }
+    </div>
+  </div>
+
+  <label>
+    Notes
+    <textarea formControlName="description" rows="4" placeholder="Details, checklist, links…"></textarea>
+  </label>
+
+  @if (event()) {
+    <label class="check">
+      <input type="checkbox" formControlName="completed" />
+      Done
+    </label>
+  }
+
+  <div class="actions">
+    @if (event()) {
+      <button type="button" class="danger" (click)="remove()">Delete</button>
+    }
+    <span class="spacer"></span>
+    <button type="button" (click)="closed.emit()">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form>

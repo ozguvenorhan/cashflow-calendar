@@ -1,0 +1,38 @@
+# Runs Cashflow Calendar behind an existing nginx-proxy / acme-companion stack (TLS + hostname routing).
+# This file starts no proxy of its own; it joins that stack's Docker network so the proxy can see the frontend container.
+services:
+  cashflow-api:
+    build: ./backend
+    environment:
+      # MySQL on the Docker host.
+      - DB_HOST=host.docker.internal
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - CORS_ORIGINS=https://${PUBLIC_HOSTNAME}
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks: [proxy]
+    restart: unless-stopped
+
+  cashflow-ui:
+    build:
+      context: ./frontend
+      args:
+        - AZURE_TENANT_ID=${AZURE_TENANT_ID}
+        - AZURE_CLIENT_ID=${AZURE_CLIENT_ID}
+    environment:
+      - VIRTUAL_HOST=${PUBLIC_HOSTNAME}
+      - LETSENCRYPT_HOST=${PUBLIC_HOSTNAME}
+      - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL}
+    depends_on: [cashflow-api]
+    networks: [proxy]
+    restart: unless-stopped
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}   # the reverse-proxy stack's Docker network
+    external: true

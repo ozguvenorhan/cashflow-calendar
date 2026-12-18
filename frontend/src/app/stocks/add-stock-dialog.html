@@ -1,0 +1,62 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+
+<form class="dialog" role="dialog" aria-label="Follow a stock" (ngSubmit)="submit()">
+  <h2>Follow a stock</h2>
+
+  <label>
+    Company or symbol
+    <input
+      name="query"
+      autocomplete="off"
+      placeholder="e.g. Microsoft or MSFT"
+      [ngModel]="query()"
+      (ngModelChange)="onType($event)"
+      autofocus
+    />
+  </label>
+
+  @if (searching()) {
+    <p class="note" role="status">Searching NASDAQ…</p>
+  }
+
+  @if (hits().length) {
+    <ul class="hits" role="listbox" aria-label="Matching stocks">
+      @for (hit of hits(); track hit.symbol) {
+        <li>
+          <button type="button" role="option" (click)="pick(hit)">
+            <strong>{{ hit.symbol }}</strong>
+            <span>{{ hit.name }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <label>
+    Shares you own <span class="opt">(0 if you only follow it)</span>
+    <input type="number" name="shares" min="0" step="any" inputmode="decimal" [ngModel]="shares()" (ngModelChange)="shares.set($event)" />
+  </label>
+
+  @if (noMatch()) {
+    <p class="note">No NASDAQ stock matches that. If you know the symbol, type it and press Follow.</p>
+  }
+
+  @if (hasShares()) {
+    <label>
+      Money you put in <span class="opt">(optional, in US dollars, for the profit)</span>
+      <input type="number" name="invested" min="0" step="0.01" inputmode="decimal" placeholder="amount paid" [ngModel]="invested()" (ngModelChange)="invested.set($event)" />
+    </label>
+  }
+
+  <p class="note">NASDAQ-listed stocks only.</p>
+
+  @if (error(); as message) {
+    <p class="err" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <span class="spacer"></span>
+    <button type="button" (click)="closed.emit()">Cancel</button>
+    <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Adding…' : 'Follow' }}</button>
+  </div>
+</form>

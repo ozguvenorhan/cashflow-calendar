@@ -1,0 +1,44 @@
+<nav class="menu" [class.collapsed]="collapsed()" aria-label="Main">
+  <a class="brand" routerLink="/" title="Planner – Calendar">
+    <span aria-hidden="true">🗓️</span><span class="label">Planner</span>
+  </a>
+
+  <button
+    type="button"
+    class="toggle"
+    (click)="toggle()"
+    [attr.aria-expanded]="!collapsed()"
+    [title]="collapsed() ? 'Expand menu' : 'Collapse menu'"
+    [attr.aria-label]="collapsed() ? 'Expand menu' : 'Collapse menu'"
+  >
+    <span aria-hidden="true">{{ collapsed() ? '»' : '«' }}</span>
+  </button>
+
+  <ul>
+    @for (item of items; track item.path) {
+      <li>
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: item.exact }"
+          [title]="item.label"
+        >
+          <span class="icon" aria-hidden="true">{{ item.icon }}</span>
+          <span class="label">{{ item.label }}</span>
+        </a>
+      </li>
+    }
+  </ul>
+
+  @if (auth.user(); as user) {
+    <div class="account">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="who label" [title]="user.email">{{ user.name }}</span>
+      <button type="button" class="signout" (click)="auth.signOut()" title="Sign out" aria-label="Sign out">
+        <span class="label">Sign out</span><span class="glyph" aria-hidden="true">⎋</span>
+      </button>
+    </div>
+  }
+</nav>
+
+<main class="page"><router-outlet /></main>

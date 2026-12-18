@@ -1,0 +1,101 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(15 23 42 / 0.45);
+}
+
+.dialog {
+  position: relative;
+  width: min(440px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.opt {
+  font-weight: 400;
+  color: var(--faint);
+}
+
+.hits {
+  display: flex;
+  flex-direction: column;
+  margin: -0.4rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+
+  button {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border: 0;
+    background: none;
+    text-align: left;
+    font-weight: 400;
+
+    strong {
+      min-width: 3.4rem;
+    }
+
+    span {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  }
+}
+
+.note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.err {
+  margin: 0;
+  color: #dc2626;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.spacer {
+  flex: 1;
+}

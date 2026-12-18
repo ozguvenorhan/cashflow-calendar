@@ -1,0 +1,7 @@
+<main class="card denied" role="alert">
+  <div class="logo" aria-hidden="true">⛔</div>
+  <h1>Access denied</h1>
+  <p class="reason">{{ message }}</p>
+  <p class="tagline">Signing you out in {{ seconds() }}s…</p>
+  <button type="button" class="signin" (click)="signOut()">Sign out now</button>
+</main>

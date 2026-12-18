@@ -1,0 +1,156 @@
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --faint: #a8b3c4;
+  --line: #e5e9f0;
+  --hover: #f5f7fb;
+  --weekend: #fbfcfe;
+  --outside: #f8fafc;
+  --selected: #e0ecff;
+  --accent: #2563eb;
+  --scroll-thumb: #c3cad6;
+
+  // Chart colours (validated: series slot 1 passes the lightness, chroma and 3:1 contrast checks
+  // against this app's surfaces in both modes).
+  --viz-series: #2a78d6;
+  --viz-track: #cde2fb; // lighter step of the same blue ramp
+  --viz-grid: #e1e0d9;
+  --viz-axis: #c3c2b7;
+  --viz-muted: #898781;
+  --viz-ink: #52514e;
+  --viz-up: #006300;
+  --viz-down: #d03b3b;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --faint: #475569;
+    --line: #1f2937;
+    --hover: #172033;
+    --weekend: #0f1626;
+    --outside: #0d1422;
+    --selected: #1e3a8a66;
+    --accent: #3b82f6;
+    --scroll-thumb: #475569;
+
+    --viz-series: #3987e5;
+    --viz-track: #0d366b;
+    --viz-grid: #2c2c2a;
+    --viz-axis: #383835;
+    --viz-muted: #898781;
+    --viz-ink: #c3c2b7;
+    --viz-up: #0ca30c;
+    --viz-down: #d03b3b;
+
+    color-scheme: dark;
+  }
+}
+
+// Scrollbars: only the thumb is visible; the track blends into the background.
+* {
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+// Safari (no scrollbar-color support) uses the WebKit pseudo-elements instead.
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 8px;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+  }
+
+  &.danger {
+    color: #dc2626;
+    border-color: #fecaca;
+  }
+
+  &.icon {
+    padding: 0.3rem 0.65rem;
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+}
+
+input:not([type='checkbox']),
+textarea {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 400;
+
+  &:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+}
+
+// Sector groups ("AI", "Chips", ...) as small neutral tags; never colour-coded.
+.sector-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.sector-tag {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--viz-ink);
+  font-size: 0.7rem;
+  font-weight: 500;
+  white-space: nowrap;
+}

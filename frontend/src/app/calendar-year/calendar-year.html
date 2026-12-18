@@ -1,0 +1,53 @@
+<div class="grid" [style.--cols]="columns()" [style.--rows]="rows()">
+  @for (m of months(); track m.key) {
+    <section class="mini" [attr.data-month]="m.key">
+      <header>
+        <button type="button" class="month-name" (click)="store.openMonth(m.first)" title="Open month">
+          {{ m.name }} <span class="yr">{{ m.year }}</span>
+        </button>
+        @if (planCounts()[m.key]; as count) {
+          <span class="count">{{ count }} {{ count === 1 ? 'plan' : 'plans' }}</span>
+        }
+      </header>
+
+      <div class="days">
+        @for (d of weekdays; track $index) {
+          <span class="wd" [class.weekend]="$index >= 5">{{ d }}</span>
+        }
+        @for (week of m.weeks; track week[0]) {
+          @for (day of week; track day; let i = $index) {
+            @if (inMonth(day, m.month)) {
+              @let info = dayInfo()[day];
+              <div
+                class="day"
+                [class.weekend]="i >= 5"
+                [class.today]="day === today"
+                [class.selected]="isSelected(day)"
+                [class.has-note]="info?.note"
+                [title]="info?.tip ?? ''"
+                (mousedown)="startDrag(day, $event)"
+                (mouseenter)="store.extendSelect(day)"
+                (dblclick)="createEvent.emit({ start: day, end: day })"
+              >
+                <span class="num">{{ dayNumber(day) }}</span>
+                @if (store.showBalances() && store.dayBalances()[day]; as b) {
+                  <span class="balance" [class.neg]="b.balance < 0" [class.up]="b.net > 0" [class.down]="b.net < 0">
+                    {{ compact(b.balance) }}
+                  </span>
+                } @else {
+                  <span class="dots">
+                    @for (c of info?.dots ?? []; track $index) {
+                      <i [style.background]="c"></i>
+                    }
+                  </span>
+                }
+              </div>
+            } @else {
+              <span class="pad"></span>
+            }
+          }
+        }
+      </div>
+    </section>
+  }
+</div>
