@@ -79,6 +79,7 @@ NEW_COLUMNS = [
     ("stock_info", "history_years", "INT NOT NULL DEFAULT 1"),
     ("stock_info", "sector", "VARCHAR(80) NOT NULL DEFAULT ''"),
     ("stock_info", "industry", "VARCHAR(160) NOT NULL DEFAULT ''"),
+    ("stock_info", "is_broad", "TINYINT(1) NOT NULL DEFAULT 0"),
 ]
 
 

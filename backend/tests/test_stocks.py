@@ -135,6 +135,7 @@ class FakeMarket:
         self.histories: dict[str, list] = {}
         self.facts: dict[str, dict] = {}
         self.universe: list[dict] = []
+        self.broad: list[dict] = []
         self.broken: set[str] = set()
         self.hits: list[dict] = []
         self.history_calls: list[tuple[str, int | None]] = []
@@ -159,6 +160,9 @@ class FakeMarket:
 
     def nasdaq100(self):
         return self.universe
+
+    def screener(self, min_market_cap=0):
+        return [m for m in self.broad if m["market_cap"] >= min_market_cap]
 
     def search(self, query):
         return self.hits
@@ -202,6 +206,11 @@ def env(monkeypatch):
     loader.session_factory = factory
     monkeypatch.setattr(svc, "universe_loader", loader)
     monkeypatch.setattr(svc, "_universe_checked", False)
+    broad = svc.UniverseLoader(lambda db: svc.ensure_broad_universe(db), lambda: svc._broad_checked)
+    broad.inline = True
+    broad.session_factory = factory
+    monkeypatch.setattr(svc, "broad_loader", broad)
+    monkeypatch.setattr(svc, "_broad_checked", False)
     svc._search_cache.clear()
     svc.set_market_client(market)
     app.dependency_overrides[get_db] = override_db
@@ -529,6 +538,45 @@ def test_discovery_can_require_a_minimum_company_size(env):
     universe(market, {"AAA": (50, 70, 52, 40, 250), "BBB": (50, 70, 60, 900, 250)})
     assert [i["symbol"] for i in discover(client, min_market_cap=100e9)["items"]] == ["BBB"]
     assert discover(client, min_market_cap=100e9)["total"] == 1
+
+
+def test_parse_screener_keeps_nasdaq_companies_worth_the_minimum():
+    from app.marketdata import parse_screener
+
+    payload = {"data": {"table": {"rows": [
+        {"symbol": "big", "name": "Big Inc. Common Stock", "marketCap": "2,500,000,000", "sector": "Technology", "industry": "Software"},
+        {"symbol": "TINY", "name": "Tiny Corp", "marketCap": "900,000,000"},
+        {"symbol": "NOCAP", "name": "No Cap", "marketCap": ""},
+        {"symbol": "BAD SYM!", "name": "Junk", "marketCap": "5,000,000,000"},
+    ]}}}
+    assert parse_screener(payload, 1e9) == [
+        {"symbol": "BIG", "name": "Big Inc.", "market_cap": 2.5e9, "sector": "Technology", "industry": "Software"}
+    ]
+    assert parse_screener({"data": None}) == []
+
+
+def test_the_one_billion_universe_is_a_separate_ranking(env):
+    client, market, _ = env
+    market.broad = [
+        {"symbol": "MID", "name": "Mid Co", "market_cap": 3e9, "sector": "", "industry": ""},
+        {"symbol": "TOP", "name": "Top Co", "market_cap": 900e9, "sector": "", "industry": ""},
+    ]
+    market.histories.update({"MID": history(50, 70, 52), "TOP": history(50, 70, 60)})
+    market.universe = [{"symbol": "NVDA", "name": "NVIDIA", "market_cap": 3e12}]
+    data = discover(client, universe="nasdaq1b", min_market_cap=1e9)
+    assert [(i["rank"], i["symbol"]) for i in data["items"]] == [(1, "MID"), (2, "TOP")]
+    assert data["universe_total"] == 2 and data["loaded"] == 2 and data["loading"] is False
+    # the default universe is still the NASDAQ-100, and does not list the $1B+ companies
+    assert [i["symbol"] for i in discover(client)["items"]] == ["NVDA"]
+    assert client.get("/api/stocks/discover", params={"universe": "nasdaq2"}).status_code == 422
+
+
+def test_discovery_can_cap_the_company_size(env):
+    client, market, _ = env
+    universe(market, {"AAA": (50, 70, 52, 40, 250), "BBB": (50, 70, 60, 900, 250), "CCC": (50, 70, 65, 300, 250)})
+    assert [i["symbol"] for i in discover(client, max_market_cap=500e9)["items"]] == ["AAA", "CCC"]
+    both = discover(client, min_market_cap=100e9, max_market_cap=500e9)
+    assert [i["symbol"] for i in both["items"]] == ["CCC"] and both["total"] == 1
 
 
 def test_a_company_with_two_share_classes_appears_once(env):

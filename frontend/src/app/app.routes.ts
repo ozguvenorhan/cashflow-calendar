@@ -34,6 +34,12 @@ export const routes: Routes = [
         title: 'Near 1-year low · Planner',
         loadComponent: () => import('./near-lows/near-lows').then((m) => m.NearLows),
       },
+      {
+        path: 'near-lows-1b',
+        title: 'Near low, $1B+ · Planner',
+        data: { universe: 'nasdaq1b' },
+        loadComponent: () => import('./near-lows/near-lows').then((m) => m.NearLows),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

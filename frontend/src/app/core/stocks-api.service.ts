@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Discover, SearchHit, WatchItem, Watchlist } from './stock-models';
+import { Discover, SearchHit, Universe, WatchItem, Watchlist } from './stock-models';
 
 export interface HoldingInput {
   shares: number;
@@ -25,9 +25,16 @@ export class StocksApiService {
     page: number,
     pageSize: number,
     years: number,
+    universe: Universe = 'nasdaq100',
+    maxMarketCap: number | null = null,
   ): Observable<Discover> {
-    let params = new HttpParams().set('page', page).set('page_size', pageSize).set('years', years);
+    let params = new HttpParams()
+      .set('page', page)
+      .set('page_size', pageSize)
+      .set('years', years)
+      .set('universe', universe);
     if (minMarketCap) params = params.set('min_market_cap', minMarketCap);
+    if (maxMarketCap) params = params.set('max_market_cap', maxMarketCap);
     for (const sector of sectors) params = params.append('sectors', sector); // repeated: any of them
     return this.http.get<Discover>(`${this.base}/discover`, { params });
   }

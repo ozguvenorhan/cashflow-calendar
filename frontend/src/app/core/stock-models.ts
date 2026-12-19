@@ -59,6 +59,9 @@ export interface Watchlist {
   loading: boolean;
 }
 
+/** Which companies the near-low ranking covers. */
+export type Universe = 'nasdaq100' | 'nasdaq1b';
+
 export interface DiscoverItem {
   rank: number;
   symbol: string;

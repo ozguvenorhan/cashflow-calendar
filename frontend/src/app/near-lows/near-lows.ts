@@ -1,7 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 
 import { errorDetail } from '../core/calendar-store';
-import { CHART_YEARS, ChartYears, DiscoverItem } from '../core/stock-models';
+import { CHART_YEARS, ChartYears, DiscoverItem, Universe } from '../core/stock-models';
 import { formatCap, formatDay, formatPct, formatSignedPct, formatUsd } from '../core/stock-format';
 import { PAGE_SIZES, StocksStore } from '../core/stocks-store';
 import { RangeMeter } from '../stocks/range-meter';
@@ -12,7 +13,7 @@ interface CapOption {
   value: number | null;
 }
 
-/** The NASDAQ-100, ranked by how close each price is to its low of the chosen range, a page at a time. */
+/** The NASDAQ-100 (or every NASDAQ company worth $1B+, on its own page), ranked by how close each price is to its low of the chosen range, a page at a time. */
 @Component({
   selector: 'app-near-lows',
   imports: [RangeMeter, Sparkline],
@@ -24,12 +25,34 @@ export class NearLows implements OnInit, OnDestroy {
 
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly yearOptions = CHART_YEARS;
-  protected readonly capOptions: CapOption[] = [
-    { label: 'Any size', value: null },
-    { label: '$50B or more', value: 50e9 },
-    { label: '$100B or more', value: 100e9 },
-    { label: '$500B or more', value: 500e9 },
-    { label: '$1T or more', value: 1e12 },
+  protected readonly universe: Universe =
+    inject(ActivatedRoute).snapshot.data['universe'] === 'nasdaq1b' ? 'nasdaq1b' : 'nasdaq100';
+  protected readonly broad = this.universe === 'nasdaq1b';
+  protected readonly universeName = this.broad ? 'NASDAQ companies worth $1B or more' : 'NASDAQ-100';
+  protected readonly minOptions: CapOption[] = this.broad
+    ? [
+        { label: '$1B or more', value: 1e9 },
+        { label: '$5B or more', value: 5e9 },
+        { label: '$10B or more', value: 10e9 },
+        { label: '$50B or more', value: 50e9 },
+        { label: '$100B or more', value: 100e9 },
+      ]
+    : [
+        { label: 'Any size', value: null },
+        { label: '$50B or more', value: 50e9 },
+        { label: '$100B or more', value: 100e9 },
+        { label: '$500B or more', value: 500e9 },
+        { label: '$1T or more', value: 1e12 },
+      ];
+
+  protected readonly maxOptions: CapOption[] = [
+    { label: 'No maximum', value: null },
+    { label: '$5B', value: 5e9 },
+    { label: '$10B', value: 10e9 },
+    { label: '$50B', value: 50e9 },
+    { label: '$100B', value: 100e9 },
+    { label: '$500B', value: 500e9 },
+    { label: '$1T', value: 1e12 },
   ];
 
   /** Symbols whose follow / unfollow request is in flight, so a double click can't send it twice. */
@@ -70,7 +93,7 @@ export class NearLows implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this.store.startRanking();
+    this.store.startRanking(this.universe);
   }
 
   ngOnDestroy(): void {
@@ -96,6 +119,10 @@ export class NearLows implements OnInit, OnDestroy {
 
   protected onCap(raw: string): void {
     this.store.setMinCap(raw === '' ? null : Number(raw));
+  }
+
+  protected onMaxCap(raw: string): void {
+    this.store.setMaxCap(raw === '' ? null : Number(raw));
   }
 
   protected onPageSize(raw: string): void {

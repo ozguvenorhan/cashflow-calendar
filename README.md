@@ -94,6 +94,9 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
   one or more groups and it lists companies in any of them (the buttons show how many companies each would add). Companies you follow stay in
   the list, marked "Following", and their button becomes **Unfollow**. Only companies with about a year of history
   are ranked. It's a screen, not advice: a stock near its low isn't necessarily cheap.
+- **Near low, $1B+:** a second page (left menu, `/near-lows-1b`) with the same ranking over every NASDAQ company worth
+  $1B or more (the list comes from NASDAQ's screener, one request). Both ranking pages have **Min** and **Max company size**
+  selectors; Max defaults to *No maximum* (to $5B on the $1B+ page). Prices fill in gradually and are cached like the rest.
 - **Data:** NASDAQ's public website API (no key, prices delayed). It is fetched in the background a few stocks at a
   time and cached in MySQL (followed stocks refresh at most every 15 minutes, the NASDAQ-100 every 12 hours), so
   the first visit to Near 1-year low takes about a minute to fill.
@@ -135,7 +138,7 @@ settings. Then `docker compose up -d --build`.
 | DELETE | `/api/stocks/watchlist/{id}` | Stop following (deletes its purchases) |
 | POST | `/api/stocks/watchlist/{id}/holdings` | Add a purchase: `shares` and optional `invested` (money put in) |
 | PUT/DELETE | `/api/stocks/holdings/{id}` | Change / remove a purchase |
-| GET | `/api/stocks/discover?min_market_cap=&sectors=&page=&page_size=&years=` | The NASDAQ-100, closest to its low over `years` (1–5, default 1) first, one page at a time, with sectors (repeat `sectors=` to choose several) and your follow state |
+| GET | `/api/stocks/discover?universe=&min_market_cap=&max_market_cap=&sectors=&page=&page_size=&years=` | `universe` is `nasdaq100` (default) or `nasdaq1b` (all NASDAQ companies worth $1B+). The universe, closest to its low over `years` (1–5, default 1) first, one page at a time, with sectors (repeat `sectors=` to choose several) and your follow state |
 | GET | `/api/stocks/search?q=` | Find a NASDAQ stock by name or symbol |
 | POST | `/api/stocks/refresh` | Re-fetch your followed stocks now |
 

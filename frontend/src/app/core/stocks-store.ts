@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { errorDetail } from './calendar-store';
-import { CHART_YEARS, ChartYears, Discover, WatchItem, Watchlist } from './stock-models';
+import { CHART_YEARS, ChartYears, Discover, Universe, WatchItem, Watchlist } from './stock-models';
 import { HoldingInput, StocksApiService } from './stocks-api.service';
 
 export const PAGE_SIZES = [10, 20, 50] as const;
@@ -20,8 +20,12 @@ export class StocksStore {
   readonly years = signal<ChartYears>(readYears());
 
   // The ranking page: filter and paging
-  /** Only list companies worth at least this much (USD); null = any NASDAQ-100 company. */
+  /** Which companies the ranking covers (each has its own page). */
+  readonly universe = signal<Universe>('nasdaq100');
+  /** Only list companies worth at least this much (USD); null = any company in the universe. */
   readonly minCap = signal<number | null>(100e9);
+  /** Only list companies worth at most this much (USD); null = no maximum ($5B on the $1B+ page). */
+  readonly maxCap = signal<number | null>(null);
   /** Sector groups to show (empty = all); a company is listed if it is in any of them. */
   readonly sectors = signal<readonly string[]>([]);
   readonly page = signal(1);
@@ -44,7 +48,16 @@ export class StocksStore {
   }
 
   /** The ranking page is open (it also needs the watchlist, to show Follow / Unfollow). */
-  startRanking(): void {
+  startRanking(universe: Universe = 'nasdaq100'): void {
+    if (universe !== this.universe()) {
+      // each page starts from its own default filters
+      this.universe.set(universe);
+      this.minCap.set(universe === 'nasdaq1b' ? 1e9 : 100e9);
+      this.maxCap.set(universe === 'nasdaq1b' ? 5e9 : null);
+      this.sectors.set([]);
+      this.page.set(1);
+      this.discover.set(null);
+    }
     this.ranking = true;
     this.startWatchlist();
     this.loadDiscover();
@@ -72,6 +85,12 @@ export class StocksStore {
 
   setMinCap(value: number | null): void {
     this.minCap.set(value);
+    this.page.set(1);
+    this.loadDiscover();
+  }
+
+  setMaxCap(value: number | null): void {
+    this.maxCap.set(value);
     this.page.set(1);
     this.loadDiscover();
   }
@@ -165,7 +184,7 @@ export class StocksStore {
   }
 
   private loadDiscover(): void {
-    this.api.getDiscover(this.minCap(), this.sectors(), this.page(), this.pageSize(), this.years()).subscribe({
+    this.api.getDiscover(this.minCap(), this.sectors(), this.page(), this.pageSize(), this.years(), this.universe(), this.maxCap()).subscribe({
       next: (d) => {
         this.discover.set(d);
         this.schedule();

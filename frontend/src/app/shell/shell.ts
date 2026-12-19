@@ -24,7 +24,8 @@ export class Shell {
 
   protected readonly items: NavItem[] = [
     { path: '/stocks', label: 'Stocks', icon: '📈', exact: false },
-    { path: '/near-lows', label: 'Near 1-year low', icon: '📉', exact: false },
+    { path: '/near-lows', label: 'Near 1-year low', icon: '📉', exact: true },
+    { path: '/near-lows-1b', label: 'Near low · $1B+', icon: '🔎', exact: true },
   ];
 
   protected toggle(): void {

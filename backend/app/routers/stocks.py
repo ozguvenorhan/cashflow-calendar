@@ -1,4 +1,5 @@
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import delete, select
@@ -224,21 +225,23 @@ def refresh_now(db: Session = Depends(get_db), user: CurrentUser = Depends(curre
 @router.get("/discover", response_model=DiscoverOut)
 def discover(
     min_market_cap: float | None = Query(None, ge=0, description="Only companies worth at least this (USD)"),
+    max_market_cap: float | None = Query(None, ge=0, description="Only companies worth at most this (USD)"),
     sectors: list[str] = Query(default=[], description="Only companies in ANY of these groups (repeat the parameter)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=50),
     years: int = Query(1, ge=1, le=svc.LONG_YEARS, description="Look at the low and high of this many years"),
+    universe: Literal["nasdaq100", "nasdaq1b"] = Query("nasdaq100", description="The NASDAQ-100, or every NASDAQ company worth $1B or more"),
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(current_user),
 ):
-    """The NASDAQ-100, closest to its 1-year (or 2-5 year) low first, one page at a time (your followed ones included)."""
+    """The NASDAQ-100 (or all NASDAQ companies worth $1B+), closest to its 1-year (or 2-5 year) low first, one page at a time (your followed ones included)."""
     unknown = [s for s in sectors if s not in THEMES]
     if unknown:
         raise HTTPException(status_code=422, detail=f"Unknown sector: {', '.join(unknown)}")
-    svc.universe_loader.request()  # in the background: NASDAQ being slow must not stop the page
-    universe = list(db.scalars(select(StockInfo).where(StockInfo.is_nasdaq100.is_(True))))
+    svc.loader_for(universe).request()  # in the background: NASDAQ being slow must not stop the page
+    members = list(db.scalars(select(StockInfo).where(svc.universe_column(universe).is_(True))))
     svc.refresher.enqueue(
-        [i.symbol for i in universe if svc.is_stale(i, svc.UNIVERSE_TTL, svc.LONG_YEARS)], years=svc.LONG_YEARS
+        [i.symbol for i in members if svc.is_stale(i, svc.UNIVERSE_TTL, svc.LONG_YEARS)], years=svc.LONG_YEARS
     )
     db.expire_all()
 
@@ -248,9 +251,9 @@ def discover(
             select(WatchItem.symbol, WatchItem.id).where(WatchItem.user_id == user.id)
         )
     }
-    ranked, total, counts = svc.near_low_ranking(db, min_market_cap, sectors, page, page_size, years)
+    ranked, total, counts = svc.near_low_ranking(db, min_market_cap, sectors, page, page_size, years, universe, max_market_cap)
     closes = svc.closes_for(db, [r.symbol for r in ranked])
-    loaded, universe_total = svc.universe_progress(db, years)
+    loaded, universe_total = svc.universe_progress(db, years, universe)
     first_rank = (page - 1) * page_size
     items = [
         DiscoverItemOut(
@@ -274,7 +277,7 @@ def discover(
         page_size=page_size,
         universe_total=universe_total,
         loaded=loaded,
-        loading=svc.refresher.busy([i.symbol for i in universe]) or svc.universe_loader.busy() or (universe_total == 0),
+        loading=svc.refresher.busy([i.symbol for i in members]) or svc.loader_for(universe).busy() or (universe_total == 0),
         as_of=max((i.stats.as_of for i in items if i.stats.as_of), default=None),
         min_days=svc.MIN_DAYS_FOR_RANKING,
         years=years,

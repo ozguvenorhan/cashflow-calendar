@@ -162,3 +162,6 @@ class YahooClient:
 
     def nasdaq100(self) -> list[dict]:
         raise NotSupported("Yahoo doesn't list the NASDAQ-100 members")
+
+    def screener(self, min_market_cap: float = 0) -> list[dict]:
+        raise NotSupported("Yahoo's screener needs a login")

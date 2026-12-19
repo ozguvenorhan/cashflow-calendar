@@ -104,6 +104,29 @@ def parse_nasdaq100(payload: dict) -> list[dict]:
     return members
 
 
+def parse_screener(payload: dict, min_market_cap: float = 0) -> list[dict]:
+    """Every NASDAQ stock the screener lists with a market cap of at least `min_market_cap`."""
+    rows = (((payload.get("data") or {}).get("table") or {}).get("rows")) or (
+        ((payload.get("data") or {}).get("rows")) or []
+    )
+    members = []
+    for row in rows:
+        symbol = str(row.get("symbol") or "").strip().upper()
+        cap = parse_money(row.get("marketCap"))
+        if not symbol or not re.fullmatch(r"[A-Z0-9.\-]{1,10}", symbol) or not cap or float(cap) < min_market_cap:
+            continue
+        members.append(
+            {
+                "symbol": symbol,
+                "name": clean_company_name(str(row.get("name") or symbol)),
+                "market_cap": float(cap),
+                "sector": str(row.get("sector") or "").strip(),
+                "industry": str(row.get("industry") or "").strip(),
+            }
+        )
+    return members
+
+
 def parse_quote_date(text: object) -> date | None:
     """'Dec 14, 2026 4:20 PM ET', 'Closed at Dec 14, 2026 4:00 PM ET' or 'Dec 14, 2026' -> a date."""
     found = re.search(r"([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})", str(text or ""))
@@ -217,6 +240,11 @@ class NasdaqClient:
     def nasdaq100(self) -> list[dict]:
         return parse_nasdaq100(self._get("/quote/list-type/nasdaq100"))
 
+    def screener(self, min_market_cap: float = 0) -> list[dict]:
+        """All NASDAQ-listed stocks (one request) worth at least `min_market_cap`."""
+        payload = self._get("/screener/stocks", {"tableonly": "true", "limit": 25000, "exchange": "NASDAQ"})
+        return parse_screener(payload, min_market_cap)
+
     def search(self, query: str) -> list[dict]:
         # 50 is the most the service allows; ETFs come first, so ask for plenty and filter.
         return parse_search(self._get("/autocomplete/slookup/50", {"search": query}))
@@ -293,3 +321,6 @@ class FallbackClient:
 
     def nasdaq100(self):
         return self._call("nasdaq100")
+
+    def screener(self, *args, **kwargs):
+        return self._call("screener", *args, **kwargs)

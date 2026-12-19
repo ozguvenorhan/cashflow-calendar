@@ -38,6 +38,9 @@ SPARK_POINTS = 64
 
 _client: NasdaqClient | None = None
 _universe_checked = False
+_broad_checked = False
+BROAD_MIN_CAP = 1e9  # the "NASDAQ $1B+" ranking: every NASDAQ company worth at least this
+UNIVERSES = ("nasdaq100", "nasdaq1b")
 # Downloads run in parallel, but writing to the database takes turns: concurrent writers of the
 # same tables deadlock on MySQL, and two threads can both try to create the same stock row.
 write_lock = threading.RLock()
@@ -436,8 +439,49 @@ def ensure_universe(db: Session) -> None:
     _universe_checked = True
 
 
+def ensure_broad_universe(db: Session) -> None:
+    """Know every NASDAQ company worth $1B or more, from NASDAQ's screener (checked once per server run).
+
+    Followed stocks and the NASDAQ-100 keep working if the screener is down; the page just shows
+    what is already stored.
+    """
+    global _broad_checked
+    have = db.scalar(select(func.count()).select_from(StockInfo).where(StockInfo.is_broad.is_(True)))
+    if have and _broad_checked:
+        return
+    try:
+        members = market_client().screener(BROAD_MIN_CAP)
+    except MarketDataError as exc:
+        log.warning("Could not load the NASDAQ $1B+ list: %s", exc)
+        return
+    if not members:
+        return
+    with write_lock:
+        for member in members:
+            info = db.get(StockInfo, member["symbol"]) or StockInfo(symbol=member["symbol"])
+            db.add(info)
+            info.name = info.name or member["name"]
+            info.exchange = info.exchange or "NASDAQ"
+            info.market_cap = member["market_cap"] or info.market_cap
+            info.is_broad = True
+            if not (info.sector or info.industry) and member["symbol"] not in CURATED:
+                info.sector, info.industry = member["sector"], member["industry"]
+        db.execute(
+            update(StockInfo)
+            .where(StockInfo.is_broad.is_(True), StockInfo.symbol.notin_([m["symbol"] for m in members]))
+            .values(is_broad=False)
+        )
+        db.commit()
+    _broad_checked = True
+
+
+def universe_column(universe: str):
+    """The StockInfo flag that marks membership of a ranking universe."""
+    return StockInfo.is_broad if universe == "nasdaq1b" else StockInfo.is_nasdaq100
+
+
 class UniverseLoader:
-    """Loads the NASDAQ-100 list without making a page request wait for NASDAQ.
+    """Loads a company list (NASDAQ-100 or $1B+) without making a page request wait for NASDAQ.
 
     NASDAQ can be slow or refuse us; a page must still open from what is already stored.
     Attempts are spaced out so a failing NASDAQ is not hammered on every request.
@@ -445,7 +489,9 @@ class UniverseLoader:
 
     RETRY_EVERY = 600  # seconds between attempts while the list couldn't be loaded
 
-    def __init__(self) -> None:
+    def __init__(self, load=None, checked=None) -> None:
+        self._load = load or (lambda db: ensure_universe(db))
+        self._checked = checked or (lambda: _universe_checked)
         self._lock = threading.Lock()
         self._running = False
         self._last_try = float("-inf")
@@ -453,7 +499,7 @@ class UniverseLoader:
         self.session_factory: sessionmaker = SessionLocal
 
     def request(self) -> None:
-        if _universe_checked:
+        if self._checked():
             return
         with self._lock:
             if self._running or time.monotonic() - self._last_try < self.RETRY_EVERY:
@@ -468,9 +514,9 @@ class UniverseLoader:
     def _run(self) -> None:
         try:
             with self.session_factory() as db:
-                ensure_universe(db)
+                self._load(db)
         except Exception:
-            log.exception("Loading the NASDAQ-100 list failed")
+            log.exception("Loading the company list failed")
         finally:
             with self._lock:
                 self._running = False
@@ -481,11 +527,16 @@ class UniverseLoader:
 
 
 universe_loader = UniverseLoader()
+broad_loader = UniverseLoader(lambda db: ensure_broad_universe(db), lambda: _broad_checked)
 
 
-def universe_progress(db: Session, years: int = 1) -> tuple[int, int]:
-    """(companies with prices for `years` years, companies in the NASDAQ-100)."""
-    rows = db.scalars(select(StockInfo).where(StockInfo.is_nasdaq100.is_(True))).all()
+def loader_for(universe: str) -> UniverseLoader:
+    return broad_loader if universe == "nasdaq1b" else universe_loader
+
+
+def universe_progress(db: Session, years: int = 1, universe: str = "nasdaq100") -> tuple[int, int]:
+    """(companies with prices for `years` years, companies in the universe)."""
+    rows = db.scalars(select(StockInfo).where(universe_column(universe).is_(True))).all()
     return sum(1 for r in rows if r.updated_at is not None and (r.history_years or 1) >= years), len(rows)
 
 
@@ -496,14 +547,21 @@ def near_low_ranking(
     page: int,
     page_size: int,
     years: int = 1,
+    universe: str = "nasdaq100",
+    max_market_cap: float | None = None,
 ) -> tuple[list[StockInfo], int, dict[str, int]]:
-    """One page of the NASDAQ-100, closest to the `years`-year low first.
+    """One page of the NASDAQ-100 (or all NASDAQ companies worth $1B+), closest to the `years`-year low first.
 
     Also returns how many companies match the filters, and how many companies are in each sector
     group (counted before the sector filter, so you can see what ticking another group would add).
     """
-    rows = db.scalars(select(StockInfo).where(StockInfo.is_nasdaq100.is_(True))).all()
-    big_enough = [r for r in rows if min_market_cap is None or (r.market_cap or 0) >= min_market_cap]
+    rows = db.scalars(select(StockInfo).where(universe_column(universe).is_(True))).all()
+    big_enough = [
+        r
+        for r in rows
+        if (min_market_cap is None or (r.market_cap or 0) >= min_market_cap)
+        and (max_market_cap is None or (r.market_cap or 0) <= max_market_cap)
+    ]
     if years == 1:
         eligible = [r for r in big_enough if r.low is not None and r.n_days >= MIN_DAYS_FOR_RANKING]
 
@@ -692,7 +750,10 @@ def run_daily_prices(session_factory: sessionmaker, client: NasdaqClient) -> boo
     try:
         with session_factory() as db:
             ensure_universe(db)
-            universe = set(db.scalars(select(StockInfo.symbol).where(StockInfo.is_nasdaq100.is_(True))))
+            ensure_broad_universe(db)
+            universe = set(
+                db.scalars(select(StockInfo.symbol).where(StockInfo.is_nasdaq100.is_(True) | StockInfo.is_broad.is_(True)))
+            )
             followed = set(db.scalars(select(WatchItem.symbol).distinct()))
         symbols = sorted(universe | followed)
         if not symbols:

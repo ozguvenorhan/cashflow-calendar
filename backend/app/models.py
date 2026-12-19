@@ -123,6 +123,8 @@ class StockInfo(Base):
     name: Mapped[str] = mapped_column(String(200), default="")
     exchange: Mapped[str] = mapped_column(String(20), default="")
     is_nasdaq100: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # Listed on NASDAQ with a market cap of $1B or more (the "NASDAQ $1B+" ranking page).
+    is_broad: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     market_cap: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Worked out from the stored closes whenever prices are refreshed.
     last_price: Mapped[float | None] = mapped_column(Float, nullable=True)

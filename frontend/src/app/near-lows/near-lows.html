@@ -2,7 +2,7 @@
   <div>
     <h1>Near {{ rangeName() }} low</h1>
     <p class="sub">
-      NASDAQ-100 ·
+      {{ broad ? 'NASDAQ $1B+' : 'NASDAQ-100' }} ·
       @if (store.discover()?.as_of; as asOf) {
         closing prices as of {{ day(asOf) }}
       } @else {
@@ -13,7 +13,11 @@
 </header>
 
 <p class="lead">
-  The 100 largest non-financial NASDAQ companies, ranked by how close their price is to the lowest close of the last
+  @if (broad) {
+    Every NASDAQ company worth $1 billion or more, ranked
+  } @else {
+    The 100 largest non-financial NASDAQ companies, ranked
+  } by how close their price is to the lowest close of the last
   {{ store.years() === 1 ? 'year' : store.years() + ' years' }}. “In range” is how far up the low-to-high range the price
   sits: 0% is at the low, 100% at the high.
 </p>
@@ -41,10 +45,18 @@
     }
   </div>
   <label>
-    Company size
+    Min company size
     <select [value]="store.minCap() ?? ''" (change)="onCap($any($event.target).value)">
-      @for (o of capOptions; track o.label) {
+      @for (o of minOptions; track o.label) {
         <option [value]="o.value ?? ''" [selected]="o.value === store.minCap()">{{ o.label }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    Max company size
+    <select [value]="store.maxCap() ?? ''" (change)="onMaxCap($any($event.target).value)">
+      @for (o of maxOptions; track o.label) {
+        <option [value]="o.value ?? ''" [selected]="o.value === store.maxCap()">{{ o.label }}</option>
       }
     </select>
   </label>
@@ -90,7 +102,7 @@
   @if (d.items.length) {
     <div class="tablewrap">
       <table class="ranking">
-        <caption class="sr">NASDAQ-100 companies closest to their {{ rangeName() }} low</caption>
+        <caption class="sr">{{ universeName }} closest to their {{ rangeName() }} low</caption>
         <thead>
           <tr>
             <th scope="col" class="num rank">#</th>
