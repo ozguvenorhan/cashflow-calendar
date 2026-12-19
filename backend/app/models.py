@@ -146,6 +146,20 @@ class StockInfo(Base):
     live_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # How many years of closes are stored (the figures above always use the last year).
     history_years: Mapped[int] = mapped_column(Integer, default=1)
+    # the last failed download of this stock (cleared by a good one); survives restarts
+    fetch_failed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    fetch_error: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class FetchState(Base):
+    """What the background downloads last reported (an error, say), kept so the page still
+    shows it after the user leaves and comes back, or the server restarts."""
+
+    __tablename__ = "fetch_state"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(500), default="")
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 

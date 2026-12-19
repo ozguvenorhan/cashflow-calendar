@@ -100,6 +100,11 @@ export class NearLows implements OnInit, OnDestroy {
     this.store.stop();
   }
 
+  /** "45 seconds", "9 minutes". */
+  protected retryText(seconds: number): string {
+    return seconds < 90 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`;
+  }
+
   protected pct(n: number, digits = 1): string {
     return formatPct(n, digits);
   }

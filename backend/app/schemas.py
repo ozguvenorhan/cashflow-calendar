@@ -224,6 +224,16 @@ class SectorCount(BaseModel):
     count: int  # companies in this group under the current size filter
 
 
+class ProgressOut(BaseModel):
+    stage: Literal["list", "prices", "stalled", "done"]
+    message: str
+    detail: str | None = None  # why it is stuck (the market data service's own error)
+    pending: int = 0  # downloads waiting or running
+    failed: int = 0  # companies that couldn't be fetched recently
+    source: str | None = None  # which service the prices came from
+    retry_in: int = 0  # seconds until the next automatic try of the company list
+
+
 class DiscoverOut(BaseModel):
     items: list[DiscoverItemOut]
     available_sectors: list[SectorCount]
@@ -236,6 +246,7 @@ class DiscoverOut(BaseModel):
     as_of: date | None
     min_days: int
     years: int = 1
+    progress: ProgressOut | None = None
 
 
 SYMBOL_PATTERN = r"^[A-Za-z0-9.\-]{1,10}$"

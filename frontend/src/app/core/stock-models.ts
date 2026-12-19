@@ -81,6 +81,19 @@ export interface SectorCount {
   count: number;
 }
 
+/** Where the background download stands: getting the company list, downloading prices, stuck, or done. */
+export interface DownloadProgress {
+  stage: 'list' | 'prices' | 'stalled' | 'done';
+  message: string;
+  /** Why it is stuck, in the market data service's own words. */
+  detail: string | null;
+  pending: number;
+  failed: number;
+  source: string | null;
+  /** Seconds until the next automatic try of the company list. */
+  retry_in: number;
+}
+
 export interface Discover {
   items: DiscoverItem[];
   available_sectors: SectorCount[];
@@ -95,6 +108,7 @@ export interface Discover {
   min_days: number;
   /** The range (in years) the ranking looked at. */
   years: number;
+  progress: DownloadProgress | null;
 }
 
 export interface SearchHit {

@@ -92,11 +92,38 @@
 </div>
 
 @if (store.discover(); as d) {
-  @if (d.loading || d.loaded < d.universe_total || !d.universe_total) {
-    <div class="progress" role="status">
-      <progress [value]="d.loaded" [max]="d.universe_total || 100"></progress>
-      <span>Loading market data… {{ d.loaded }} of {{ d.universe_total || '…' }} companies</span>
-    </div>
+  @if (d.progress; as p) {
+    @if (p.stage !== 'done') {
+      <section class="progress" [class.problem]="p.stage === 'stalled' || (p.stage === 'list' && p.detail)" role="status" aria-live="polite">
+        <ol class="steps" aria-label="Download steps">
+          <li [class.done]="p.stage !== 'list'" [class.now]="p.stage === 'list'">
+            <span class="dot" aria-hidden="true">{{ p.stage === 'list' ? '1' : '✓' }}</span> Connect &amp; get company list
+          </li>
+          <li [class.done]="false" [class.now]="p.stage === 'prices' || p.stage === 'stalled'">
+            <span class="dot" aria-hidden="true">2</span> Download prices
+          </li>
+          <li><span class="dot" aria-hidden="true">3</span> Ranking ready</li>
+        </ol>
+        @if (p.stage === 'prices' || (p.stage === 'stalled' && d.universe_total)) {
+          <progress [value]="d.loaded" [max]="d.universe_total"></progress>
+        }
+        <p class="msg">
+          {{ p.message }}
+          @if (p.source && p.stage === 'prices') {
+            <small>via {{ p.source }}</small>
+          }
+        </p>
+        @if (p.detail) {
+          <p class="why">{{ p.detail }}</p>
+        }
+        @if (p.stage === 'list' && p.detail && p.retry_in > 0) {
+          <p class="why">Trying again automatically in about {{ retryText(p.retry_in) }}.</p>
+        }
+        @if (p.stage === 'stalled' || (p.stage === 'list' && p.detail)) {
+          <button type="button" (click)="store.retryDownload()">Try again now</button>
+        }
+      </section>
+    }
   }
 
   @if (d.items.length) {
@@ -164,7 +191,7 @@
         </tbody>
       </table>
     </div>
-  } @else if (!d.loading && d.universe_total && d.loaded >= d.universe_total) {
+  } @else if (d.progress?.stage === 'done' || (!d.loading && d.universe_total && d.loaded >= d.universe_total)) {
     <p class="empty">No company matches these filters. Try a smaller company size or fewer sectors.</p>
   }
 

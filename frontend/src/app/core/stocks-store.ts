@@ -160,6 +160,14 @@ export class StocksStore {
     });
   }
 
+  /** "Try again" on the progress banner. */
+  retryDownload(): void {
+    this.api.retryDownload(this.universe()).subscribe({
+      next: () => setTimeout(() => this.loadDiscover(), 800),
+      error: (err) => this.fail('Could not retry', err),
+    });
+  }
+
   refreshNow(): void {
     this.api.refresh().subscribe({
       next: () => setTimeout(() => this.reloadAll(), 1500),
@@ -199,7 +207,7 @@ export class StocksStore {
     const watchLoading = this.watching && !!this.watchlist()?.loading;
     const rankLoading = this.ranking && !!this.discover()?.loading;
     if (watchLoading || rankLoading) {
-      this.timer = setTimeout(() => this.reloadAll(), watchLoading ? 2000 : 4000);
+      this.timer = setTimeout(() => this.reloadAll(), watchLoading || rankLoading ? 2000 : 4000);
     }
   }
 

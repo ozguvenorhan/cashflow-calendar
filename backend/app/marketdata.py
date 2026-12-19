@@ -267,6 +267,10 @@ class FallbackClient:
         self._down: dict[int, float] = {}
         self.last_used: str | None = None
 
+    def reset(self) -> None:
+        """Try every source again at once (the user pressed Retry)."""
+        self._down.clear()
+
     def _cooldown_of(self, provider) -> float:
         return self._cooldown if self._cooldown != self.COOLDOWN else getattr(provider, "cooldown", self._cooldown)
 

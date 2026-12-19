@@ -281,7 +281,20 @@ def discover(
         as_of=max((i.stats.as_of for i in items if i.stats.as_of), default=None),
         min_days=svc.MIN_DAYS_FOR_RANKING,
         years=years,
+        progress=svc.download_progress(db, years, universe, loaded, universe_total),
     )
+
+
+@router.post("/discover/retry", status_code=status.HTTP_202_ACCEPTED)
+def discover_retry(universe: Literal["nasdaq100", "nasdaq1b"] = Query("nasdaq100"), db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
+    """Try again now: forget the waiting times after a failure and start the company list and prices again."""
+    client = svc.market_client()
+    if hasattr(client, "reset"):
+        client.reset()
+    svc.refresher.forgive()
+    svc.clear_failures(universe)
+    svc.loader_for(universe).retry_now()
+    return {"ok": True}
 
 
 @router.get("/search", response_model=list[SearchHitOut])

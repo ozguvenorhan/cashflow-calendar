@@ -22,7 +22,7 @@ from .database import SessionLocal
 from .marketdata import _HEADERS as NASDAQ_HEADERS
 from .marketdata import FallbackClient, MarketDataError, NasdaqClient
 from .yahoo import YahooClient
-from .models import JobRun, StockInfo, StockPrice, WatchItem
+from .models import FetchState, JobRun, StockInfo, StockPrice, WatchItem
 from .sectors import CURATED, THEMES, tags_for
 
 log = logging.getLogger("stocks")
@@ -44,6 +44,63 @@ UNIVERSES = ("nasdaq100", "nasdaq1b")
 # Downloads run in parallel, but writing to the database takes turns: concurrent writers of the
 # same tables deadlock on MySQL, and two threads can both try to create the same stock row.
 write_lock = threading.RLock()
+
+
+class FetchStatus:
+    """What the background downloads report, kept in the database (not memory).
+
+    The page shows it again after the user leaves and comes back, and after a server restart.
+    Writing it is best effort: a problem here must never stop a download.
+    """
+
+    def _session(self):
+        return refresher.session_factory()
+
+    def _put(self, key: str, value: str) -> None:
+        try:
+            with write_lock, self._session() as db:
+                row = db.get(FetchState, key)
+                if not value:
+                    if row is not None:
+                        db.delete(row)
+                else:
+                    row = row or FetchState(key=key)
+                    db.add(row)
+                    row.value, row.updated_at = value[:500], utcnow()
+                db.commit()
+        except Exception:
+            log.warning("Could not save the download status", exc_info=True)
+
+    def list_failed(self, universe: str, message: str) -> None:
+        self._put(f"list_error:{universe}", message)
+
+    def list_ok(self, universe: str) -> None:
+        self._put(f"list_error:{universe}", "")
+
+    def list_error(self, db: Session, universe: str) -> str | None:
+        row = db.get(FetchState, f"list_error:{universe}")
+        return row.value if row else None
+
+    def price_ok(self, symbol: str) -> None:
+        self._mark(symbol, None)
+
+    def price_failed(self, symbol: str, message: str) -> None:
+        self._mark(symbol, message)
+
+    def _mark(self, symbol: str, message: str | None) -> None:
+        try:
+            with write_lock, self._session() as db:
+                info = db.get(StockInfo, symbol)
+                if info is None or (message is None and info.fetch_failed_at is None):
+                    return
+                info.fetch_failed_at = None if message is None else utcnow()
+                info.fetch_error = (message or "")[:200]
+                db.commit()
+        except Exception:
+            log.warning("Could not save the download status", exc_info=True)
+
+
+fetch_status = FetchStatus()
 
 
 def market_client() -> NasdaqClient:
@@ -305,15 +362,18 @@ def refresh_symbol(
         facts = client.info(symbol) if with_info else None
     except MarketDataError as exc:
         log.warning("Could not refresh %s: %s", symbol, exc)
+        fetch_status.price_failed(symbol, str(exc))
         return False
     if not rows:
         log.warning("No prices for %s", symbol)
+        fetch_status.price_failed(symbol, "no prices found for it")
         return False
     profile = _profile_if_needed(session_factory, client, symbol)
     if profile:
         facts = {**(facts or {}), **profile}
     with session_factory() as db:
         store_prices(db, symbol, rows, facts, years)
+    fetch_status.price_ok(symbol)
     return True
 
 
@@ -403,6 +463,10 @@ class Refresher:
         with self._lock:
             return bool(self._pending) if symbols is None else bool(self._pending & set(symbols))
 
+    def pending_count(self, symbols: list[str]) -> int:
+        with self._lock:
+            return len(self._pending & set(symbols))
+
 
 refresher = Refresher()
 
@@ -419,8 +483,10 @@ def ensure_universe(db: Session) -> None:
         members = market_client().nasdaq100()
     except MarketDataError as exc:
         log.warning("Could not load the NASDAQ-100 list: %s", exc)
+        fetch_status.list_failed("nasdaq100", str(exc))
         return
     if not members:
+        fetch_status.list_failed("nasdaq100", "the market data service sent an empty company list")
         return
     with write_lock:
         for member in members:
@@ -437,6 +503,7 @@ def ensure_universe(db: Session) -> None:
         )
         db.commit()
     _universe_checked = True
+    fetch_status.list_ok("nasdaq100")
 
 
 def ensure_broad_universe(db: Session) -> None:
@@ -453,8 +520,10 @@ def ensure_broad_universe(db: Session) -> None:
         members = market_client().screener(BROAD_MIN_CAP)
     except MarketDataError as exc:
         log.warning("Could not load the NASDAQ $1B+ list: %s", exc)
+        fetch_status.list_failed("nasdaq1b", str(exc))
         return
     if not members:
+        fetch_status.list_failed("nasdaq1b", "the market data service sent an empty company list")
         return
     with write_lock:
         for member in members:
@@ -473,6 +542,7 @@ def ensure_broad_universe(db: Session) -> None:
         )
         db.commit()
     _broad_checked = True
+    fetch_status.list_ok("nasdaq1b")
 
 
 def universe_column(universe: str):
@@ -525,6 +595,17 @@ class UniverseLoader:
         with self._lock:
             return self._running
 
+    def retry_in(self) -> int:
+        """Seconds until the next automatic attempt (0 when one can start now)."""
+        with self._lock:
+            return max(0, int(self.RETRY_EVERY - (time.monotonic() - self._last_try)))
+
+    def retry_now(self) -> None:
+        """Forget the waiting time and try again at once (the user pressed Retry)."""
+        with self._lock:
+            self._last_try = float("-inf")
+        self.request()
+
 
 universe_loader = UniverseLoader()
 broad_loader = UniverseLoader(lambda db: ensure_broad_universe(db), lambda: _broad_checked)
@@ -538,6 +619,61 @@ def universe_progress(db: Session, years: int = 1, universe: str = "nasdaq100") 
     """(companies with prices for `years` years, companies in the universe)."""
     rows = db.scalars(select(StockInfo).where(universe_column(universe).is_(True))).all()
     return sum(1 for r in rows if r.updated_at is not None and (r.history_years or 1) >= years), len(rows)
+
+
+def clear_failures(universe: str) -> None:
+    """Forget the recorded failures (Retry): they are tried again and re-recorded if they still fail."""
+    with write_lock, refresher.session_factory() as db:
+        db.execute(
+            update(StockInfo)
+            .where(universe_column(universe).is_(True), StockInfo.fetch_failed_at.is_not(None))
+            .values(fetch_failed_at=None, fetch_error="")
+        )
+        db.commit()
+
+
+def download_progress(db: Session, years: int, universe: str, loaded: int, total: int) -> dict:
+    """Where the downloading stands, in words the page can show as it is.
+
+    stage: "list" (getting the company list), "prices" (downloading), "stalled" (nothing is
+    running and some companies failed), "done".
+    """
+    loader = loader_for(universe)
+    rows = db.scalars(select(StockInfo).where(universe_column(universe).is_(True))).all()
+    members = [r.symbol for r in rows]
+    pending = refresher.pending_count(members)
+    cutoff = utcnow() - timedelta(seconds=RETRY_AFTER)
+    recent = [r for r in rows if r.fetch_failed_at is not None and r.fetch_failed_at > cutoff]
+    failed = len(recent)
+    error = max(recent, key=lambda r: r.fetch_failed_at).fetch_error if recent else None
+    source = getattr(market_client(), "last_used", None)
+    out = {"stage": "done", "message": "", "detail": None, "pending": pending, "failed": failed,
+           "source": source, "retry_in": 0}
+    if total == 0:
+        list_error = fetch_status.list_error(db, universe)
+        out["stage"] = "list"
+        if loader.busy():
+            out["message"] = "Connecting to the market data service and fetching the company list…"
+        elif list_error:
+            out["message"] = "Couldn't get the company list. The market data service didn't answer."
+            out["detail"] = list_error
+            out["retry_in"] = loader.retry_in()
+        else:
+            out["message"] = "Waiting to fetch the company list…"
+    elif loaded < total:
+        if pending:
+            out["stage"] = "prices"
+            out["message"] = f"Downloading prices… {loaded} of {total} companies"
+            if failed:
+                out["detail"] = f"{failed} couldn't be fetched so far" + (f": {error}" if error else "")
+        elif failed:
+            out["stage"] = "stalled"
+            out["message"] = f"{failed} of {total - loaded} missing companies couldn't be fetched."
+            out["detail"] = error or "the market data service refused or didn't answer"
+        else:
+            out["stage"] = "prices"
+            out["message"] = f"Queuing downloads… {loaded} of {total} companies"
+    return out
 
 
 def near_low_ranking(

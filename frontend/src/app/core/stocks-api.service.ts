@@ -39,6 +39,11 @@ export class StocksApiService {
     return this.http.get<Discover>(`${this.base}/discover`, { params });
   }
 
+  /** Forget the waiting times after a failure and start the company list and prices again. */
+  retryDownload(universe: Universe): Observable<unknown> {
+    return this.http.post(`${this.base}/discover/retry`, {}, { params: { universe } });
+  }
+
   follow(symbol: string): Observable<WatchItem> {
     return this.http.post<WatchItem>(`${this.base}/watchlist`, { symbol });
   }

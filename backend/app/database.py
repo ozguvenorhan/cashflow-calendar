@@ -80,6 +80,8 @@ NEW_COLUMNS = [
     ("stock_info", "sector", "VARCHAR(80) NOT NULL DEFAULT ''"),
     ("stock_info", "industry", "VARCHAR(160) NOT NULL DEFAULT ''"),
     ("stock_info", "is_broad", "TINYINT(1) NOT NULL DEFAULT 0"),
+    ("stock_info", "fetch_failed_at", "DATETIME NULL"),
+    ("stock_info", "fetch_error", "VARCHAR(200) NOT NULL DEFAULT ''"),
 ]
 
 

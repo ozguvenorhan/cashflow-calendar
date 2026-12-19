@@ -789,3 +789,32 @@ def test_the_market_list_opens_from_stored_data_while_nasdaq_is_slow(env, monkey
         assert response.json()["loading"] is True and started.wait(2)
     finally:
         release.set()
+
+
+def test_download_problems_are_kept_in_the_database(env, monkeypatch):
+    """The progress banner shows a failure again after the page is left and reopened, or the server restarts."""
+    client, market, factory = env
+
+    def blocked():
+        raise MarketDataError("NASDAQ: HTTP 429")
+
+    market.screener = lambda *a, **k: blocked()
+    first = client.get("/api/stocks/discover?universe=nasdaq1b").json()["progress"]
+    assert first["stage"] == "list" and "429" in first["detail"]
+
+    # a new process: nothing in memory, only the database
+    monkeypatch.setattr(svc, "fetch_status", svc.FetchStatus())
+    again = client.get("/api/stocks/discover?universe=nasdaq1b").json()["progress"]
+    assert again["stage"] == "list" and "429" in again["detail"]
+
+
+def test_a_failed_stock_is_remembered_until_it_downloads(env):
+    client, market, factory = env
+    with factory() as db:
+        db.add(StockInfo(symbol="NVDA", name="NVIDIA", is_nasdaq100=True))
+        db.commit()
+    svc._universe_checked = True
+    market.histories = {}
+    client.get("/api/stocks/discover")
+    progress = client.get("/api/stocks/discover").json()["progress"]
+    assert progress["failed"] == 1 and progress["stage"] == "stalled" and "no prices" in progress["detail"]

@@ -115,3 +115,43 @@ def test_search_and_profile():
     assert yahoo.parse_search_hits(payload) == [{"symbol": "NVDA", "name": "NVIDIA Corporation"}]
     assert yahoo.parse_search_profile(payload, "nvda") == {"sector": "Technology", "industry": "Semiconductors"}
     assert yahoo.parse_search_profile(payload, "AAPL") is None
+
+
+# ---- the $1B+ list without api.nasdaq.com: NASDAQ Trader's symbol file + Yahoo market caps ----
+
+SYMBOL_FILE = (
+    "Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares\n"
+    "NVDA|NVIDIA Corporation - Common Stock|Q|N|N|100|N|N\n"
+    "QQQ|Invesco QQQ Trust|G|N|N|100|Y|N\n"
+    "ZZZT|Test Co - Common Stock|G|Y|N|100|N|N\n"
+    "ABCDW|Abc Corp - Warrant|G|N|N|100|N|N\n"
+    "BRK.B|Berkshire - Class B|G|N|N|100|N|N\n"
+    "File Creation Time: 1218202618:01|||||||\n"
+)
+
+
+def test_symbol_file_keeps_only_ordinary_shares():
+    from app.yahoo import parse_symbol_file
+
+    assert [m["symbol"] for m in parse_symbol_file(SYMBOL_FILE)] == ["NVDA", "BRK.B"]
+
+
+def test_symbol_file_rejects_a_web_page():
+    import pytest
+
+    from app.marketdata import MarketDataError
+    from app.yahoo import parse_symbol_file
+
+    with pytest.raises(MarketDataError):
+        parse_symbol_file("<html>blocked</html>")
+
+
+def test_quotes_keep_nasdaq_stocks_with_a_market_cap():
+    from app.yahoo import parse_quotes
+
+    payload = {"quoteResponse": {"result": [
+        {"symbol": "NVDA", "longName": "NVIDIA Corporation", "marketCap": 3e12, "fullExchangeName": "NasdaqGS", "quoteType": "EQUITY"},
+        {"symbol": "BRK-B", "longName": "Berkshire", "marketCap": 1e12, "fullExchangeName": "NYSE", "quoteType": "EQUITY"},
+        {"symbol": "TINY", "longName": "Tiny", "fullExchangeName": "NasdaqCM", "quoteType": "EQUITY"},
+    ]}}
+    assert list(parse_quotes(payload)) == ["NVDA"]

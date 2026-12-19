@@ -96,7 +96,7 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
   are ranked. It's a screen, not advice: a stock near its low isn't necessarily cheap.
 - **Near low, $1B+:** a second page (left menu, `/near-lows-1b`) with the same ranking over every NASDAQ company worth
   $1B or more (the list comes from NASDAQ's screener, one request). Both ranking pages have **Min** and **Max company size**
-  selectors; Max defaults to *No maximum* (to $5B on the $1B+ page). Prices fill in gradually and are cached like the rest.
+  selectors; Max defaults to *No maximum* (to $5B on the $1B+ page). Prices fill in gradually and are cached like the rest. While they download, the page shows the steps (connect and get the company list, download prices, ranking ready) with a live count, the source in use, and, when the market data service refuses or times out, its error with a **Try again now** button (`POST /api/stocks/discover/retry`). `GET /api/stocks/discover` returns this as `progress`.
 - **Data:** NASDAQ's public website API (no key, prices delayed). It is fetched in the background a few stocks at a
   time and cached in MySQL (followed stocks refresh at most every 15 minutes, the NASDAQ-100 every 12 hours), so
   the first visit to Near 1-year low takes about a minute to fill.
