@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # How often to check that the daily price run happened (it catches up if it was missed). 0 = off.
     daily_check_seconds: int = 3600
 
+    # Key that encrypts money values in the database (make one: python -m app.crypto). Empty = plain text.
+    data_encryption_key: str = ""
+
     cors_origins: str = "http://localhost:4200"
 
     # Microsoft Entra ID. Leave both empty to run without sign-in (single 'local' user).

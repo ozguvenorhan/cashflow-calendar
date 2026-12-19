@@ -33,6 +33,7 @@ def ensure_database() -> None:
     Base.metadata.create_all(engine)
     migrate_shares_to_holdings(engine)
     add_missing_columns(engine)
+    encrypt_existing_values(engine)
 
 
 # Rows created before accounts existed belong to the 'local' user (sign-in off).
@@ -112,3 +113,40 @@ def add_missing_columns(eng: Engine) -> None:
         for table, column, ddl in NEW_COLUMNS:
             if column not in {c["name"] for c in insp.get_columns(table)}:
                 conn.execute(text(f"ALTER TABLE `{table}` ADD COLUMN {column} {ddl}"))
+
+
+# Money columns kept as encrypted text (see crypto.py).
+ENCRYPTED_COLUMNS = [
+    ("accounts", "id", "opening_balance", False),
+    ("cash_flows", "id", "amount", False),
+    ("holdings", "id", "shares", False),
+    ("holdings", "id", "invested", True),
+]
+
+
+def encrypt_existing_values(eng: Engine) -> None:
+    """Turn the old DECIMAL money columns into text and encrypt what is already stored (safe to repeat).
+
+    Without a key the columns are still converted, and the values stay plain until a key is set.
+    """
+    from .crypto import PREFIX, check_key, encrypt_text, fernet
+
+    check_key()
+    insp = inspect(eng)
+    for table, pk, column, nullable in ENCRYPTED_COLUMNS:
+        col = next(c for c in insp.get_columns(table) if c["name"] == column)
+        if eng.dialect.name == "mysql" and "TEXT" not in str(col["type"]).upper():
+            with eng.begin() as conn:
+                conn.execute(text(f"ALTER TABLE `{table}` MODIFY `{column}` TEXT {'NULL' if nullable else 'NOT NULL'}"))
+        if fernet() is None:
+            continue
+        with eng.begin() as conn:
+            rows = conn.execute(
+                text(f"SELECT `{pk}`, `{column}` FROM `{table}` WHERE `{column}` IS NOT NULL AND `{column}` NOT LIKE :p"),
+                {"p": PREFIX + "%"},
+            ).all()
+            for row_id, value in rows:
+                conn.execute(
+                    text(f"UPDATE `{table}` SET `{column}` = :v WHERE `{pk}` = :id"),
+                    {"v": encrypt_text(str(value)), "id": row_id},
+                )

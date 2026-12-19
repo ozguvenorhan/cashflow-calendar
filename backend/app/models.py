@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from .crypto import EncryptedDecimal
 from .database import Base
 
 
@@ -77,7 +78,7 @@ class Account(Base):
     name: Mapped[str] = mapped_column(String(100))
     kind: Mapped[str] = mapped_column(String(20), default="budget")  # budget | savings | investment
     # Balance at the start of opening_date; flows before that day are ignored for this account.
-    opening_balance: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0"))
+    opening_balance: Mapped[Decimal] = mapped_column(EncryptedDecimal, default=Decimal("0"))
     opening_date: Mapped[date] = mapped_column(Date)
     color: Mapped[str] = mapped_column(String(7), default="#2563eb")
     # Common account: every registered user sees it and can add, change and remove its flows.
@@ -95,7 +96,7 @@ class CashFlow(Base):
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     name: Mapped[str] = mapped_column(String(150))
     kind: Mapped[str] = mapped_column(String(10))  # income | expense | transfer
-    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    amount: Mapped[Decimal] = mapped_column(EncryptedDecimal)
     # income: account receiving; expense: account paying; transfer: source account
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
     to_account_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), nullable=True)
@@ -209,7 +210,7 @@ class Holding(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     watch_item_id: Mapped[int] = mapped_column(ForeignKey("watch_items.id", ondelete="CASCADE"), index=True)
-    shares: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    shares: Mapped[Decimal] = mapped_column(EncryptedDecimal)
     # Total paid for these shares in USD; unknown (None) for holdings entered before this existed.
-    invested: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    invested: Mapped[Decimal | None] = mapped_column(EncryptedDecimal, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

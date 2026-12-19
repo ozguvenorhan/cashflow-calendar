@@ -101,6 +101,14 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
   time and cached in MySQL (followed stocks refresh at most every 15 minutes, the NASDAQ-100 every 12 hours), so
   the first visit to Near 1-year low takes about a minute to fill.
 
+## Encrypted money values
+
+Account opening balances, cash-flow amounts and stock purchases (shares and money put in) are encrypted before they reach
+MySQL (`backend/app/crypto.py`, Fernet), so querying the tables shows `enc1:…` text. Names, dates and notes are not encrypted.
+Make a key with `python -m app.crypto` and set `DATA_ENCRYPTION_KEY` (`backend/.env`, or `.env` for Docker). On the next start
+the server converts the columns to text and encrypts what is already stored. **Back the key up: without it the values can't be
+read.** With no key set, values stay plain text. Encrypted values can't be summed or sorted in SQL (the app does that in Python).
+
 ## Docker
 
 `docker-compose.yml` builds two images: `cashflow-ui` (nginx serving the built Angular app and proxying `/api/` to the API)

@@ -13,6 +13,7 @@ services:
       - CORS_ORIGINS=https://${PUBLIC_HOSTNAME}
       - AZURE_TENANT_ID=${AZURE_TENANT_ID}
       - AZURE_CLIENT_ID=${AZURE_CLIENT_ID}
+      - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks: [proxy]
