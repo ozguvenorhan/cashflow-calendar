@@ -28,7 +28,7 @@ The backend creates the `calendar_app` database and its tables on startup if the
 ## Sign-in (Microsoft Entra ID)
 
 The app works out of the box **without** sign-in (everything belongs to one `local` user). To require
-sign-in, with each person seeing only their own plans, notes, accounts and cash flow:
+sign-in, with each person seeing only their own plans, accounts and cash flow:
 
 1. **Entra admin center → App registrations → New registration.** Name it (e.g. "Planner"),
    *Single tenant*, and add a **Single-page application** redirect URI `http://localhost:4200`
@@ -104,7 +104,7 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
 ## Encrypted money values
 
 Account opening balances, cash-flow amounts and stock purchases (shares and money put in) are encrypted before they reach
-MySQL (`backend/app/crypto.py`, Fernet), so querying the tables shows `enc1:…` text. Names, dates and notes are not encrypted.
+MySQL (`backend/app/crypto.py`, Fernet), so querying the tables shows `enc1:…` text. Names, dates and plan details are not encrypted.
 Make a key with `python -m app.crypto` and set `DATA_ENCRYPTION_KEY` (`backend/.env`, or `.env` for Docker). On the next start
 the server converts the columns to text and encrypts what is already stored. **Back the key up: without it the values can't be
 read.** With no key set, values stay plain text. Encrypted values can't be summed or sorted in SQL (the app does that in Python).
@@ -132,11 +132,9 @@ settings. Then `docker compose up -d --build`.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/events?start=YYYY-MM-DD&end=YYYY-MM-DD` | Events overlapping the range |
-| POST | `/api/events` | Create event |
+| POST | `/api/events` | Create event (`kind`: `reminder` (default, never completed) or `action` (can be ticked done)) |
 | PUT | `/api/events/{id}` | Update event |
 | DELETE | `/api/events/{id}` | Delete event |
-| GET | `/api/notes?start=&end=` | Day notes in the range |
-| PUT | `/api/notes/{date}` | Create/replace a day's note (empty content deletes it) |
 | GET/POST | `/api/accounts` | Money accounts (budget, savings, investment) with an opening balance and date |
 | PUT/DELETE | `/api/accounts/{id}` | Update / delete (refused while cash-flow items use it) |
 | GET/POST | `/api/cash-flows` | Income, expense and transfer rules (once/daily/weekly/monthly/yearly, every N) |

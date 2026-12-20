@@ -1,8 +1,9 @@
-import { Component, computed, inject, linkedSignal, output } from '@angular/core';
+import { Component, computed, inject, output } from '@angular/core';
 
 import { CalendarStore } from '../core/calendar-store';
 import { daysBetweenInclusive, formatLong, formatShort } from '../core/date-utils';
 import { CalendarEvent, CashDialogStart, CashItem, FlowKind } from '../core/models';
+import { EventSave, PlanForm } from '../plan-form/plan-form';
 import { dayDelta, formatMoney, formatSigned, roundCents } from '../core/money';
 
 interface AccountRow {
@@ -25,13 +26,13 @@ interface ItemRow {
 
 @Component({
   selector: 'app-day-panel',
+  imports: [PlanForm],
   templateUrl: './day-panel.html',
   styleUrl: './day-panel.scss',
 })
 export class DayPanel {
   protected readonly store = inject(CalendarStore);
 
-  readonly editEvent = output<CalendarEvent>();
   readonly openCash = output<CashDialogStart>();
 
   protected readonly formatMoney = formatMoney;
@@ -47,37 +48,6 @@ export class DayPanel {
     const { start, end } = this.selection();
     return start === end ? formatLong(start) : `${formatShort(start)} – ${formatShort(end)}`;
   });
-
-  private readonly savedNote = computed(
-    () => this.store.selectionNotes()[this.selection().start] ?? '',
-  );
-  // Draft resets whenever the selected day (or its saved note) changes.
-  protected readonly draft = linkedSignal(() => this.savedNote());
-  protected readonly dirty = computed(() => this.draft() !== this.savedNote());
-
-  /** True when the selected day has a saved note that can be deleted. */
-  protected readonly hasSavedNote = computed(() => this.savedNote().trim() !== '');
-
-  protected deleteNote(): void {
-    if (!this.store.selectionReady() || !this.confirmDeleteNote()) return;
-    // An empty note is deleted by the backend.
-    this.draft.set('');
-    this.store.saveNote(this.selection().start, '');
-  }
-
-  protected saveNote(): void {
-    if (!this.dirty() || !this.store.selectionReady()) return;
-    // Emptying a saved note deletes it, so ask first and keep the note if declined.
-    if (this.draft().trim() === '' && this.hasSavedNote() && !this.confirmDeleteNote()) {
-      this.draft.set(this.savedNote());
-      return;
-    }
-    this.store.saveNote(this.selection().start, this.draft());
-  }
-
-  private confirmDeleteNote(): boolean {
-    return confirm(`Delete the note for ${formatLong(this.selection().start)}?`);
-  }
 
   /** Balances per account for the selection: end of the last day, and before the first. */
   protected readonly accountRows = computed<AccountRow[]>(() => {
@@ -160,6 +130,16 @@ export class DayPanel {
     return item.kind === 'transfer'
       ? `${name(item.account_id)} → ${name(item.to_account_id)}`
       : name(item.account_id);
+  }
+
+  protected onSavePlan({ id, input }: EventSave): void {
+    this.store.saveEvent(input, id);
+    this.store.editingEvent.set(null);
+  }
+
+  protected onDeletePlan(id: number): void {
+    this.store.deleteEvent(id);
+    this.store.editingEvent.set(null);
   }
 
   protected timeLabel(e: CalendarEvent): string {

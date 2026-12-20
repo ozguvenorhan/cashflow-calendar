@@ -23,7 +23,6 @@
                 [class.weekend]="i >= 5"
                 [class.today]="day === today"
                 [class.selected]="isSelected(day)"
-                [class.has-note]="info?.note"
                 [title]="info?.tip ?? ''"
                 (mousedown)="startDrag(day, $event)"
                 (mouseenter)="store.extendSelect(day)"
@@ -34,13 +33,12 @@
                   <span class="balance" [class.neg]="b.balance < 0" [class.up]="b.net > 0" [class.down]="b.net < 0">
                     {{ compact(b.balance) }}
                   </span>
-                } @else {
-                  <span class="dots">
-                    @for (c of info?.dots ?? []; track $index) {
-                      <i [style.background]="c"></i>
-                    }
-                  </span>
                 }
+                <span class="dots">
+                  @for (c of info?.dots ?? []; track $index) {
+                    <i [style.background]="c"></i>
+                  }
+                </span>
               </div>
             } @else {
               <span class="pad"></span>

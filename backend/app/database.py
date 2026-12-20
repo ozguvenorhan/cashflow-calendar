@@ -29,6 +29,7 @@ def ensure_database() -> None:
 
     from . import models  # noqa: F401  (registers tables on Base.metadata)
 
+    drop_day_notes(engine)
     migrate_to_per_user(engine)
     Base.metadata.create_all(engine)
     migrate_shares_to_holdings(engine)
@@ -47,7 +48,7 @@ def migrate_to_per_user(eng: Engine) -> None:
     insp = inspect(eng)
     existing = set(insp.get_table_names())
     with eng.begin() as conn:
-        for table in ("events", "accounts", "cash_flows", "day_notes"):
+        for table in ("events", "accounts", "cash_flows"):
             if table not in existing:
                 continue
             if "user_id" in {c["name"] for c in insp.get_columns(table)}:
@@ -56,10 +57,13 @@ def migrate_to_per_user(eng: Engine) -> None:
                 text(f"ALTER TABLE `{table}` ADD COLUMN user_id VARCHAR(64) NOT NULL DEFAULT '{LEGACY_USER}'")
             )
             conn.execute(text(f"ALTER TABLE `{table}` ALTER COLUMN user_id DROP DEFAULT"))
-            if table == "day_notes":
-                conn.execute(text("ALTER TABLE day_notes DROP PRIMARY KEY, ADD PRIMARY KEY (user_id, note_date)"))
-            else:
-                conn.execute(text(f"CREATE INDEX ix_{table}_user_id ON `{table}` (user_id)"))
+            conn.execute(text(f"CREATE INDEX ix_{table}_user_id ON `{table}` (user_id)"))
+
+
+def drop_day_notes(eng: Engine) -> None:
+    """Day notes were removed (plans replace them): drop the old table if it is still there."""
+    with eng.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS day_notes"))
 
 
 def get_db() -> Iterator[Session]:
@@ -72,6 +76,9 @@ def get_db() -> Iterator[Session]:
 
 # Columns added after a table first existed (create_all only creates whole tables).
 NEW_COLUMNS = [
+    ("cash_flows", "marker_color", "VARCHAR(7) NOT NULL DEFAULT ''"),
+    # Plans that existed before kinds had a tick box, so they stay action items.
+    ("events", "kind", "VARCHAR(10) NOT NULL DEFAULT 'action'"),
     ("accounts", "shared", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("users", "watchlist_seeded", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("stock_info", "live_price", "DOUBLE NULL"),

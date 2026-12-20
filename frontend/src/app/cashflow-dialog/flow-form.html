@@ -105,6 +105,25 @@
     <p class="summary">{{ summary }}</p>
   }
 
+  <div class="field">
+    <span>Calendar dot <span class="opt">(optional, in addition to the balance colors)</span></span>
+    <div class="swatches">
+      @for (c of markerColors; track c) {
+        <button
+          type="button"
+          class="swatch"
+          [style.background]="c"
+          [class.active]="form.controls.marker_color.value === c"
+          (click)="pickMarker(c)"
+          [attr.aria-label]="'Dot color ' + c"
+        ></button>
+      }
+      @if (form.controls.marker_color.value) {
+        <button type="button" class="clear" (click)="pickMarker(form.controls.marker_color.value)">No dot</button>
+      }
+    </div>
+  </div>
+
   <label>
     <span>Note <span class="opt">(optional)</span></span>
     <textarea formControlName="note" rows="2"></textarea>

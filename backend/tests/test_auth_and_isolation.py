@@ -186,20 +186,6 @@ def test_events_are_private(client, entra):
     assert client.get(url, headers=bearer("user-a")).json()["title"] == "Dentist"
 
 
-def test_notes_are_private_and_do_not_collide_on_the_same_day(client, entra):
-    day = "/api/notes/2026-12-11"
-    client.put(day, json={"content": "mine"}, headers=bearer("user-a"))
-    client.put(day, json={"content": "theirs"}, headers=bearer("user-b"))
-    q = "/api/notes?start=2026-12-01&end=2026-12-31"
-    assert [n["content"] for n in client.get(q, headers=bearer("user-a")).json()] == ["mine"]
-    assert [n["content"] for n in client.get(q, headers=bearer("user-b")).json()] == ["theirs"]
-
-    # user-b clearing their note must not delete user-a's
-    client.put(day, json={"content": ""}, headers=bearer("user-b"))
-    client.delete(day, headers=bearer("user-b"))
-    assert [n["content"] for n in client.get(q, headers=bearer("user-a")).json()] == ["mine"]
-
-
 def _private_account(client, who, name="Savings"):
     return client.post(
         "/api/accounts",
@@ -300,7 +286,6 @@ def test_assign_local_data_moves_everything_and_replaces_the_starter_account(cli
     acc = client.get("/api/accounts").json()[0]  # local user's Budget
     client.put(f"/api/accounts/{acc['id']}", json={"name": "Budget", "opening_balance": 500, "opening_date": "2026-12-01", "shared": True})
     client.post("/api/events", json=EVENT)
-    client.put("/api/notes/2026-12-11", json={"content": "old note"})
     client.post("/api/cash-flows", json={**FLOW, "account_id": acc["id"]})
 
     with db_session_factory() as db:
@@ -312,16 +297,16 @@ def test_assign_local_data_moves_everything_and_replaces_the_starter_account(cli
         db.commit()
 
         dry = assign_local_data(db, "user-a", apply=False)
-        assert dry == {"events": 1, "day_notes": 1, "accounts": 1, "cash_flows": 1}
+        assert dry == {"events": 1, "accounts": 1, "cash_flows": 1}
         assert assign_local_data(db, "user-a", apply=False) == dry  # dry run changes nothing
 
         assign_local_data(db, "user-a", apply=True)
 
     with db_session_factory() as db:
         from sqlalchemy import select
-        from app.models import Account, CashFlow, DayNote, Event
+        from app.models import Account, CashFlow, Event
 
-        for model, expected in ((Event, 1), (DayNote, 1), (Account, 1), (CashFlow, 1)):
+        for model, expected in ((Event, 1), (Account, 1), (CashFlow, 1)):
             assert len(db.scalars(select(model).where(model.user_id == "user-a")).all()) == expected
             assert db.scalars(select(model).where(model.user_id == "local")).all() == []
         account = db.scalars(select(Account).where(Account.user_id == "user-a")).one()
@@ -375,7 +360,6 @@ def test_first_sign_in_with_parallel_requests_creates_one_user_and_one_account(t
         client = TestClient(app)
         urls = [
             "/api/events?start=2026-12-01&end=2026-12-31",
-            "/api/notes?start=2026-12-01&end=2026-12-31",
             "/api/accounts",
             "/api/cash-flows",
             "/api/cashflow/days?start=2026-12-01&end=2026-12-31",
@@ -482,3 +466,23 @@ def test_user_commands(db_session_factory):
         assert "Removed" in remove_user(db, "ME@example.com")
         assert "not registered" in remove_user(db, "me@example.com")
         assert "not registered" in remove_user(db, "local")  # the built-in user can't be removed
+
+
+def test_reminder_is_never_completed_but_action_can_be(client):
+    base = {**EVENT, "completed": True}
+    reminder = client.post("/api/events", json=base).json()
+    assert reminder["kind"] == "reminder" and reminder["completed"] is False
+    action = client.post("/api/events", json={**base, "kind": "action"}).json()
+    assert action["kind"] == "action" and action["completed"] is True
+
+
+def test_cash_flow_marker_color_is_optional_and_reaches_the_day_items(client):
+    acc = client.get("/api/accounts").json()[0]
+    base = {**FLOW, "account_id": acc["id"], "recurrence": "once", "start_date": "2027-01-15"}
+    plain = client.post("/api/cash-flows", json=base).json()
+    assert plain["marker_color"] == ""
+    marked = client.post("/api/cash-flows", json={**base, "marker_color": "#ef4444"}).json()
+    assert marked["marker_color"] == "#ef4444"
+    assert client.post("/api/cash-flows", json={**base, "marker_color": "red"}).status_code == 422
+    days = client.get("/api/cashflow/days?start=2027-01-15&end=2027-01-15").json()
+    assert sorted(i["marker_color"] for i in days[0]["items"]) == ["", "#ef4444"]

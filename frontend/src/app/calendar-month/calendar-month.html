@@ -20,6 +20,9 @@
         >
           <div class="cell-head">
             <span class="num" [class.today]="day === today">{{ dayNumber(day) }}</span>
+            @for (c of store.cashMarkersByDay()[day] ?? []; track c) {
+              <i class="marker" [style.background]="c"></i>
+            }
             @if (store.showBalances() && store.dayBalances()[day]; as b) {
               <span
                 class="balance"
@@ -31,9 +34,6 @@
                 <span class="full">{{ cellAmount(b.balance) }}</span>
                 <span class="short">{{ compactAmount(b.balance) }}</span>
               </span>
-            }
-            @if (store.notes()[day]; as note) {
-              <span class="note-dot" [title]="note">✎</span>
             }
           </div>
         </div>

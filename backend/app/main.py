@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .database import ensure_database, get_db
 from .models import JobRun
 from . import stocks_service
-from .routers import accounts, cashflows, events, notes, stocks
+from .routers import accounts, cashflows, events, stocks
 
 
 @asynccontextmanager
@@ -38,7 +38,6 @@ app.add_middleware(
 )
 
 app.include_router(events.router)
-app.include_router(notes.router)
 app.include_router(accounts.router)
 app.include_router(cashflows.router)
 app.include_router(stocks.router)

@@ -114,17 +114,6 @@ header {
     color: #fff;
     font-weight: 700;
   }
-
-  // Small accent triangle in the corner for days with a note
-  &.has-note::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    border-top: 6px solid var(--accent);
-    border-left: 6px solid transparent;
-    border-top-right-radius: 2px;
-  }
 }
 
 .num {

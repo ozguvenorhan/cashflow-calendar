@@ -18,9 +18,12 @@ class EventBase(BaseModel):
     end_time: str | None = Field(default=None, pattern=TIME_PATTERN)
     color: str = Field(default="#3b82f6", pattern=COLOR_PATTERN)
     completed: bool = False
+    kind: Literal["reminder", "action"] = "reminder"
 
     @model_validator(mode="after")
     def check_range(self):
+        if self.kind == "reminder":
+            self.completed = False
         if self.end_date < self.start_date:
             raise ValueError("end_date must be on or after start_date")
         if self.all_day:
@@ -41,17 +44,6 @@ class EventOut(EventBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-
-
-class DayNoteIn(BaseModel):
-    content: str
-
-
-class DayNoteOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    note_date: date
-    content: str
 
 
 AccountKind = Literal["budget", "savings", "investment"]
@@ -92,6 +84,7 @@ class CashFlowIn(BaseModel):
     start_date: date
     end_date: date | None = None
     color: str = Field(default="#10b981", pattern=COLOR_PATTERN)
+    marker_color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
     note: str = ""
 
     @model_validator(mode="after")
@@ -125,6 +118,7 @@ class CashFlowOut(BaseModel):
     start_date: date
     end_date: date | None
     color: str
+    marker_color: str
     note: str
 
 
@@ -136,6 +130,7 @@ class CashItemOut(BaseModel):
     account_id: int
     to_account_id: int | None
     color: str
+    marker_color: str
 
 
 class CashDayOut(BaseModel):

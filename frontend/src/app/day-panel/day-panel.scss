@@ -169,6 +169,10 @@ h3 {
     accent-color: var(--c);
   }
 
+  &.editing {
+    outline: 2px solid var(--c);
+  }
+
   &.done .event-title {
     text-decoration: line-through;
     color: var(--muted);
@@ -210,33 +214,4 @@ h3 {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
-}
-
-.unsaved {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
-  color: #d97706;
-}
-
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-}
-
-.note-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-
-  .hint {
-    flex: 1;
-  }
-}
-
-.hint {
-  font-size: 0.7rem;
-  color: var(--faint);
 }

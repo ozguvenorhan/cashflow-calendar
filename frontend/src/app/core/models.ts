@@ -1,3 +1,5 @@
+export type EventKind = 'reminder' | 'action';
+
 export interface CalendarEvent {
   id: number;
   title: string;
@@ -9,14 +11,11 @@ export interface CalendarEvent {
   end_time: string | null;
   color: string;
   completed: boolean;
+  /** Reminder: just shown on the calendar. Action item: can be ticked off as done. */
+  kind: EventKind;
 }
 
 export type CalendarEventInput = Omit<CalendarEvent, 'id'>;
-
-export interface DayNote {
-  note_date: string;
-  content: string;
-}
 
 export interface DateRange {
   start: string;
@@ -65,6 +64,8 @@ export interface CashFlow {
   start_date: string;
   end_date: string | null;
   color: string;
+  /** Optional extra colour: a dot on the calendar days it falls on ("" = none). */
+  marker_color: string;
   note: string;
 }
 
@@ -78,6 +79,7 @@ export interface CashItem {
   account_id: number;
   to_account_id: number | null;
   color: string;
+  marker_color: string;
 }
 
 export interface CashDay {

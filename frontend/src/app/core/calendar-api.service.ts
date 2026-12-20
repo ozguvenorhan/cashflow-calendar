@@ -10,7 +10,6 @@ import {
   CashDay,
   CashFlow,
   CashFlowInput,
-  DayNote,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -32,14 +31,6 @@ export class CalendarApiService {
 
   deleteEvent(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/events/${id}`);
-  }
-
-  getNotes(start: string, end: string): Observable<DayNote[]> {
-    return this.http.get<DayNote[]>(`${this.base}/notes`, { params: { start, end } });
-  }
-
-  saveNote(date: string, content: string): Observable<DayNote | null> {
-    return this.http.put<DayNote | null>(`${this.base}/notes/${date}`, { content });
   }
 
   getAccounts(): Observable<Account[]> {

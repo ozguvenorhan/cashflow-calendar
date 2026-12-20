@@ -122,7 +122,8 @@ button {
 }
 
 input:not([type='checkbox']),
-textarea {
+textarea,
+select {
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 8px;

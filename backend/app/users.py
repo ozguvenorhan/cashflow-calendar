@@ -52,7 +52,7 @@ def remove_user(db: Session, identifier: str) -> str:
     for row in rows:
         db.delete(row)
     db.commit()
-    return f"Removed {identifier} (their plans, notes and money data are kept, not deleted)"
+    return f"Removed {identifier} (their plans and money data are kept, not deleted)"
 
 
 def list_users(db: Session) -> list[tuple[str, str, str]]:

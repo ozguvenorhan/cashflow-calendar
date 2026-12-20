@@ -44,7 +44,6 @@
     <button type="button" [class.active]="store.view() === 'month'" (click)="store.setView('month')">Month</button>
     <button type="button" [class.active]="store.view() === 'year'" (click)="store.setView('year')">Year</button>
   </div>
-  <button type="button" class="primary" (click)="openCreate(store.selection())">+ New plan</button>
 </header>
 
 @if (store.error(); as error) {
@@ -60,18 +59,8 @@
   } @else {
     <app-calendar-month (createEvent)="openCreate($event)" (editEvent)="openEdit($event)" />
   }
-  <app-day-panel (editEvent)="openEdit($event)" (openCash)="cashDialog.set($event)" />
+  <app-day-panel (openCash)="cashDialog.set($event)" />
 </main>
-
-@if (dialog(); as d) {
-  <app-event-dialog
-    [event]="d.event"
-    [range]="d.range"
-    (saved)="onSave($event)"
-    (deleted)="onDelete($event)"
-    (closed)="dialog.set(null)"
-  />
-}
 
 @if (cashDialog(); as start) {
   <app-cashflow-dialog [start]="start" (closed)="cashDialog.set(null)" />

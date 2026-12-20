@@ -49,20 +49,9 @@ class Event(Base):
     end_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     color: Mapped[str] = mapped_column(String(7), default="#3b82f6")
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # "reminder" (just a note on the calendar) or "action" (can be ticked off as done).
+    kind: Mapped[str] = mapped_column(String(10), default="reminder")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now(), onupdate=func.now()
-    )
-
-
-class DayNote(Base):
-    """Free-form note attached to a single calendar day."""
-
-    __tablename__ = "day_notes"
-
-    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    note_date: Mapped[date] = mapped_column(Date, primary_key=True)
-    content: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )
@@ -105,6 +94,8 @@ class CashFlow(Base):
     start_date: Mapped[date] = mapped_column(Date, index=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     color: Mapped[str] = mapped_column(String(7), default="#10b981")
+    # Optional extra colour: shows a dot on the calendar days this item falls on ("" = none).
+    marker_color: Mapped[str] = mapped_column(String(7), default="")
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

@@ -39,7 +39,6 @@ interface MiniMonth {
 interface DayInfo {
   dots: string[];
   tip: string;
-  note: boolean;
 }
 
 /** Infinitely scrolling grid of months: a chosen number per row, as many rows as the height allows. */
@@ -134,16 +133,14 @@ export class CalendarYear {
   /** Per-day markers, precomputed so the template doesn't rebuild them for every cell. */
   protected readonly dayInfo = computed(() => {
     const byDay = this.store.eventsByDay();
-    const notes = this.store.notes();
+    const markers = this.store.cashMarkersByDay();
     const info: Partial<Record<string, DayInfo>> = {};
-    for (const iso of new Set([...Object.keys(byDay), ...Object.keys(notes)])) {
+    for (const iso of new Set([...Object.keys(byDay), ...Object.keys(markers)])) {
       const events = byDay[iso] ?? [];
       const lines = events.map((e) => `• ${e.title}`);
-      if (notes[iso]) lines.push(`✎ ${notes[iso]}`);
       info[iso] = {
-        dots: events.slice(0, MAX_DOTS).map((e) => e.color),
+        dots: [...events.map((e) => e.color), ...(markers[iso] ?? [])].slice(0, MAX_DOTS),
         tip: lines.join('\n'),
-        note: !!notes[iso],
       };
     }
     return info;

@@ -75,6 +75,7 @@ def _item(flow: CashFlow) -> dict:
         "account_id": flow.account_id,
         "to_account_id": flow.to_account_id,
         "color": flow.color,
+        "marker_color": flow.marker_color or "",
     }
 
 

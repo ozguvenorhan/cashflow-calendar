@@ -82,14 +82,21 @@
 <section>
   <h3>Plans</h3>
   @for (e of store.selectedEvents(); track e.id) {
-    <div class="event" [class.done]="e.completed" [style.--c]="e.color">
-      <input
-        type="checkbox"
-        [checked]="e.completed"
-        (change)="store.toggleCompleted(e)"
-        title="Mark as done"
-      />
-      <button type="button" class="event-body" (click)="editEvent.emit(e)">
+    <div
+      class="event"
+      [class.done]="e.completed"
+      [class.editing]="store.editingEvent()?.id === e.id"
+      [style.--c]="e.color"
+    >
+      @if (e.kind === 'action') {
+        <input
+          type="checkbox"
+          [checked]="e.completed"
+          (change)="store.toggleCompleted(e)"
+          title="Mark as done"
+        />
+      }
+      <button type="button" class="event-body" (click)="store.editingEvent.set(e)">
         <span class="event-title">{{ e.title }}</span>
         <span class="event-time">{{ timeLabel(e) }}</span>
         @if (e.description) {
@@ -98,36 +105,17 @@
       </button>
     </div>
   } @empty {
-    <p class="empty">Nothing planned. Double-click a day or drag across days to plan.</p>
+    <p class="empty">Nothing planned for this selection yet.</p>
   }
 </section>
 
-@if (isSingleDay()) {
-  <section class="notes">
-    <h3>
-      Notes
-      @if (dirty()) {
-        <span class="unsaved">unsaved</span>
-      }
-    </h3>
-    <textarea
-      rows="8"
-      [placeholder]="store.selectionReady() ? 'Write a note for this day…' : 'Loading…'"
-      [disabled]="!store.selectionReady()"
-      [value]="draft()"
-      (input)="draft.set($any($event.target).value)"
-      (blur)="saveNote()"
-      (keydown.meta.enter)="saveNote()"
-      (keydown.control.enter)="saveNote()"
-    ></textarea>
-    <div class="note-actions">
-      <span class="hint">Saves when you click away (or ⌘/Ctrl + Enter)</span>
-      @if (hasSavedNote()) {
-        <button type="button" class="danger" (mousedown)="$event.preventDefault()" (click)="deleteNote()">
-          Delete
-        </button>
-      }
-      <button type="button" [disabled]="!dirty()" (click)="saveNote()">Save</button>
-    </div>
-  </section>
-}
+<section class="plan-section">
+  <h3>{{ store.editingEvent() ? 'Edit plan' : 'New plan' }}</h3>
+  <app-plan-form
+    [event]="store.editingEvent()"
+    [range]="selection()"
+    (saved)="onSavePlan($event)"
+    (deleted)="onDeletePlan($event)"
+    (cancelled)="store.editingEvent.set(null)"
+  />
+</section>

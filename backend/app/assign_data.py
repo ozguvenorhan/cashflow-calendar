@@ -14,9 +14,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .database import LEGACY_USER, SessionLocal
-from .models import Account, CashFlow, DayNote, Event
+from .models import Account, CashFlow, Event
 
-TABLES = (Event, DayNote, Account, CashFlow)
+TABLES = (Event, Account, CashFlow)
 
 
 def _count(db: Session, model, user_id: str) -> int:
@@ -36,7 +36,7 @@ def assign_local_data(db: Session, target: str, apply: bool = False) -> dict[str
         starter = mine[0]
     elif mine:
         raise ValueError(f"User {target} already has accounts; refusing to merge")
-    for model in (Event, DayNote, CashFlow):
+    for model in (Event, CashFlow):
         if _count(db, model, target):
             raise ValueError(f"User {target} already has {model.__tablename__}; refusing to merge")
 

@@ -136,16 +136,6 @@
   }
 }
 
-.note-dot {
-  flex-shrink: 0;
-  font-size: 0.8rem;
-  color: var(--accent);
-}
-
-.num + .note-dot {
-  margin-left: auto;
-}
-
 .bar {
   z-index: 1;
   margin: 0 4px;
@@ -192,4 +182,11 @@
   font-size: 0.7rem;
   color: var(--muted);
   pointer-events: none;
+}
+
+.marker {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
 }

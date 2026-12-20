@@ -26,7 +26,6 @@ import {
   CashFlow,
   CashFlowInput,
   DateRange,
-  DayNote,
 } from './models';
 
 export type CalendarView = 'month' | 'year';
@@ -43,7 +42,7 @@ export function windowAround(d: Date): QuarterWindow {
   return { first: q - 4, last: q + 7 };
 }
 
-/** Signal-based state for the calendar: view, visible month, selection, events and notes. */
+/** Signal-based state for the calendar: view, visible month, selection, events and money. */
 @Injectable({ providedIn: 'root' })
 export class CalendarStore {
   private readonly api = inject(CalendarApiService);
@@ -72,7 +71,6 @@ export class CalendarStore {
 
   readonly selection = signal<DateRange>({ start: todayIso(), end: todayIso() });
   readonly events = signal<CalendarEvent[]>([]);
-  readonly notes = signal<Record<string, string>>({});
   readonly error = signal<string | null>(null);
 
   // Money: accounts, cash-flow rules, and computed day balances for the loaded range.
@@ -109,7 +107,17 @@ export class CalendarStore {
     return out;
   });
 
-  /** Range that `events`/`notes` actually hold (set when a load completes). */
+  /** Extra dot colours that money items put on each loaded day (items with a chosen colour only). */
+  readonly cashMarkersByDay = computed(() => {
+    const out: Record<string, string[]> = {};
+    for (const day of Object.values(this.cashDays())) {
+      const colors = [...new Set(day.items.map((i) => i.marker_color).filter(Boolean))];
+      if (colors.length) out[day.date] = colors;
+    }
+    return out;
+  });
+
+  /** Range that `events` actually hold (set when a load completes). */
   private readonly loadedRange = signal<DateRange | null>(null);
   /** Data for the selection when it lies outside the visible range (e.g. after navigating away). */
   private readonly selectionData = signal<SelectionData | null>(null);
@@ -135,10 +143,7 @@ export class CalendarStore {
 
   private readonly selectionInLoaded = computed(() => contains(this.loadedRange(), this.selection()));
 
-  /**
-   * True once the panel's data for the selection has arrived. Until then the panel must not
-   * offer to save a note: an empty-looking note would overwrite the real one.
-   */
+  /** True once the panel's data for the selection has arrived. */
   readonly selectionReady = computed(() => {
     const data = this.selectionData();
     return this.selectionInLoaded() || (!!data && sameRange(data.range, this.selection()));
@@ -159,11 +164,6 @@ export class CalendarStore {
       .sort((a, b) => a.date.localeCompare(b.date));
   });
 
-  /** Notes by day for the selection, wherever it is. */
-  readonly selectionNotes = computed(() =>
-    this.selectionInLoaded() ? this.notes() : (this.selectionData()?.notes ?? {}),
-  );
-
   constructor() {
     effect(() => this.load(this.visibleRange()));
     // Selections are normally made on visible days; after navigating away they may not be.
@@ -178,16 +178,14 @@ export class CalendarStore {
     const seq = ++this.loadSeq;
     forkJoin({
       events: this.api.getEvents(range.start, range.end),
-      notes: this.api.getNotes(range.start, range.end),
       cash: this.api.getCashDays(range.start, range.end),
       // Small lists, refreshed with every load so balances and rules never disagree.
       accounts: this.api.getAccounts(),
       flows: this.api.getFlows(),
     }).subscribe({
-      next: ({ events, notes, cash, accounts, flows }) => {
+      next: ({ events, cash, accounts, flows }) => {
         if (seq !== this.loadSeq) return;
         this.events.set(events);
-        this.notes.set(toNoteMap(notes));
         this.cashDays.set(toCashMap(cash));
         this.accounts.set(accounts);
         this.flows.set(flows);
@@ -201,12 +199,11 @@ export class CalendarStore {
     const seq = ++this.selectionSeq;
     forkJoin({
       events: this.api.getEvents(range.start, range.end),
-      notes: this.api.getNotes(range.start, range.end),
       cash: this.api.getCashDays(range.start, range.end),
     }).subscribe({
-      next: ({ events, notes, cash }) => {
+      next: ({ events, cash }) => {
         if (seq !== this.selectionSeq) return;
-        this.selectionData.set({ range, events, notes: toNoteMap(notes), cash: toCashMap(cash) });
+        this.selectionData.set({ range, events, cash: toCashMap(cash) });
       },
       error: (err) => this.fail('Could not load the selected days', err),
     });
@@ -304,7 +301,11 @@ export class CalendarStore {
     this.select(todayIso(), todayIso());
   }
 
+  /** The plan loaded into the panel's form (null = the form creates a new plan). */
+  readonly editingEvent = signal<CalendarEvent | null>(null);
+
   select(a: string, b: string): void {
+    this.editingEvent.set(null);
     this.selection.set(orderedRange(a, b));
   }
 
@@ -346,22 +347,6 @@ export class CalendarStore {
     });
   }
 
-  saveNote(date: string, content: string): void {
-    this.api.saveNote(date, content).subscribe({
-      next: (note: DayNote | null) => {
-        const apply = (notes: Record<string, string>) => {
-          const next = { ...notes };
-          if (note) next[date] = note.content;
-          else delete next[date];
-          return next;
-        };
-        this.notes.update(apply);
-        this.selectionData.update((data) => data && { ...data, notes: apply(data.notes) });
-      },
-      error: (err) => this.fail('Could not save note', err),
-    });
-  }
-
   private fail(message: string, err: unknown): void {
     console.error(message, err);
     this.error.set(`${message}: ${errorDetail(err)}`);
@@ -371,7 +356,6 @@ export class CalendarStore {
 interface SelectionData {
   range: DateRange;
   events: CalendarEvent[];
-  notes: Record<string, string>;
   cash: Record<string, CashDay>;
 }
 
@@ -435,10 +419,6 @@ function contains(outer: DateRange | null, inner: DateRange): boolean {
 
 function sameRange(a: DateRange, b: DateRange): boolean {
   return a.start === b.start && a.end === b.end;
-}
-
-function toNoteMap(notes: DayNote[]): Record<string, string> {
-  return Object.fromEntries(notes.map((n) => [n.note_date, n.content]));
 }
 
 function initialView(): CalendarView {

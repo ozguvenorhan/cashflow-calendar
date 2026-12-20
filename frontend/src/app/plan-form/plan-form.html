@@ -1,14 +1,18 @@
-<div class="backdrop" (click)="closed.emit()"></div>
-
-<form class="dialog" [formGroup]="form" (ngSubmit)="submit()">
-  <h2>{{ event() ? 'Edit plan' : 'New plan' }}</h2>
-
+<form [formGroup]="form" (ngSubmit)="submit()">
   <label>
     Title
-    <input formControlName="title" placeholder="What are you planning?" autofocus />
+    <input formControlName="title" placeholder="What are you planning?" />
     @if (form.controls.title.touched && form.controls.title.invalid) {
       <small class="err">Title is required</small>
     }
+  </label>
+
+  <label>
+    Type
+    <select formControlName="kind">
+      <option value="reminder">Reminder</option>
+      <option value="action">Action item</option>
+    </select>
   </label>
 
   <div class="row">
@@ -61,10 +65,10 @@
 
   <label>
     Notes
-    <textarea formControlName="description" rows="4" placeholder="Details, checklist, links…"></textarea>
+    <textarea formControlName="description" rows="3" placeholder="Details, checklist, links…"></textarea>
   </label>
 
-  @if (event()) {
+  @if (event() && form.controls.kind.value === 'action') {
     <label class="check">
       <input type="checkbox" formControlName="completed" />
       Done
@@ -76,7 +80,9 @@
       <button type="button" class="danger" (click)="remove()">Delete</button>
     }
     <span class="spacer"></span>
-    <button type="button" (click)="closed.emit()">Cancel</button>
-    <button type="submit" class="primary">Save</button>
+    @if (event()) {
+      <button type="button" (click)="cancelled.emit()">New plan</button>
+    }
+    <button type="submit" class="primary">{{ event() ? 'Save' : 'Add plan' }}</button>
   </div>
 </form>

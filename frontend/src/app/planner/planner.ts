@@ -7,23 +7,16 @@ import { CalendarStore, MAX_MONTHS_PER_ROW, MIN_MONTHS_PER_ROW } from '../core/c
 import { addMonths } from '../core/date-utils';
 import { BalanceAccount, CalendarEvent, CashDialogStart, DateRange } from '../core/models';
 import { DayPanel } from '../day-panel/day-panel';
-import { EventDialog, EventSave } from '../event-dialog/event-dialog';
-
-interface DialogState {
-  event: CalendarEvent | null;
-  range: DateRange | null;
-}
 
 @Component({
   selector: 'app-planner',
-  imports: [CalendarMonth, CalendarYear, CashflowDialog, DayPanel, EventDialog],
+  imports: [CalendarMonth, CalendarYear, CashflowDialog, DayPanel],
   templateUrl: './planner.html',
   styleUrl: './planner.scss',
   host: { '(window:mouseup)': 'store.endSelect()' },
 })
 export class Planner {
   protected readonly store = inject(CalendarStore);
-  protected readonly dialog = signal<DialogState | null>(null);
   protected readonly cashDialog = signal<CashDialogStart | null>(null);
 
   protected readonly min = MIN_MONTHS_PER_ROW;
@@ -61,22 +54,14 @@ export class Planner {
     this.yearView()?.scrollToMonth(new Date());
   }
 
+  /** Double-clicking a day selects it; the panel's form then plans for it. */
   protected openCreate(range: DateRange): void {
     this.store.select(range.start, range.end);
-    this.dialog.set({ event: null, range });
   }
 
+  /** Loads the plan into the panel's form. */
   protected openEdit(event: CalendarEvent): void {
-    this.dialog.set({ event, range: null });
-  }
-
-  protected onSave({ id, input }: EventSave): void {
-    this.store.saveEvent(input, id);
-    this.dialog.set(null);
-  }
-
-  protected onDelete(id: number): void {
-    this.store.deleteEvent(id);
-    this.dialog.set(null);
+    this.store.select(event.start_date, event.start_date);
+    this.store.editingEvent.set(event);
   }
 }

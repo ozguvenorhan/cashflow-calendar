@@ -57,7 +57,7 @@ def flow(id, kind, amount, account_id, start, recurrence="once", to=None, end=No
     return SimpleNamespace(
         id=id, name=f"f{id}", kind=kind, amount=Decimal(amount), account_id=account_id,
         to_account_id=to, recurrence=recurrence, interval=interval, start_date=start,
-        end_date=end, color="#000000",
+        end_date=end, color="#000000", marker_color="",
     )
 
 

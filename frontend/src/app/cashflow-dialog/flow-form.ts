@@ -10,7 +10,7 @@ import {
 
 import { CalendarStore } from '../core/calendar-store';
 import { todayIso } from '../core/date-utils';
-import { CashFlow, CashFlowInput, FLOW_COLORS, FlowKind, Recurrence } from '../core/models';
+import { CashFlow, CashFlowInput, EVENT_COLORS, FLOW_COLORS, FlowKind, Recurrence } from '../core/models';
 import { recurrenceSummary } from '../core/money';
 import { money, notBlank, wholeNumber } from './validators';
 
@@ -65,6 +65,7 @@ export class FlowForm implements OnInit {
     { value: 'yearly', label: 'Yearly' },
   ];
   protected readonly nameHints = NAME_HINTS;
+  protected readonly markerColors = EVENT_COLORS;
 
   protected readonly form = this.fb.group(
     {
@@ -77,6 +78,7 @@ export class FlowForm implements OnInit {
       interval: [1, [Validators.required, wholeNumber, Validators.min(1), Validators.max(366)]],
       start_date: [todayIso(), Validators.required],
       end_date: [''],
+      marker_color: [''],
       note: [''],
     },
     { validators: [transferAccountsValid, endAfterStart] },
@@ -147,6 +149,12 @@ export class FlowForm implements OnInit {
     return recurrenceSummary({ ...v, end_date: v.end_date || null });
   }
 
+  /** Clicking the chosen colour again clears it. */
+  protected pickMarker(color: string): void {
+    const control = this.form.controls.marker_color;
+    control.setValue(control.value === color ? '' : color);
+  }
+
   protected setKind(kind: FlowKind): void {
     this.form.controls.kind.setValue(kind);
     if (kind === 'transfer' && this.form.controls.to_account_id.value === null) {
@@ -176,6 +184,7 @@ export class FlowForm implements OnInit {
         start_date: v.start_date,
         end_date: once || !v.end_date ? null : v.end_date,
         color: FLOW_COLORS[v.kind],
+        marker_color: v.marker_color,
         note: v.note,
       },
     });
