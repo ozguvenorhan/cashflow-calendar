@@ -3,7 +3,9 @@
     <button type="button" (click)="goToday()">Today</button>
     <button type="button" class="icon" (click)="step(-1)" [attr.aria-label]="'Previous ' + stepLabel()">‹</button>
     <button type="button" class="icon" (click)="step(1)" [attr.aria-label]="'Next ' + stepLabel()">›</button>
-    <h2>{{ title() }}</h2>
+    @if (title()) {
+      <h2>{{ title() }}</h2>
+    }
   </div>
   <div class="money-tools">
     <label class="switch" title="Show each day's end-of-day balance">

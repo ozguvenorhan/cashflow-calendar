@@ -5,7 +5,6 @@ import { CalendarMonth } from '../calendar-month/calendar-month';
 import { CashflowDialog } from '../cashflow-dialog/cashflow-dialog';
 import { CalendarYear } from '../calendar-year/calendar-year';
 import { CalendarStore, MAX_MONTHS_PER_ROW, MIN_MONTHS_PER_ROW } from '../core/calendar-store';
-import { addMonths } from '../core/date-utils';
 import { BalanceAccount, CalendarEvent, CashDialogStart, DateRange } from '../core/models';
 import { DayPanel } from '../day-panel/day-panel';
 
@@ -25,15 +24,12 @@ export class Planner {
 
   private readonly yearView = viewChild(CalendarYear);
 
-  protected readonly title = computed(() => {
-    const month = this.store.month();
-    if (this.store.view() === 'month') {
-      return month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    }
-    // Year view: the months on screen, starting at the top-left visible one.
-    const fmt = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-    return `${fmt(month)} – ${fmt(addMonths(month, this.visibleMonths() - 1))}`;
-  });
+  /** Month view only; the year view shows no date range. */
+  protected readonly title = computed(() =>
+    this.store.view() === 'month'
+      ? this.store.month().toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      : '',
+  );
   private readonly visibleMonths = computed(() => this.yearView()?.visibleCount() ?? 6);
   protected readonly stepLabel = computed(() =>
     this.store.view() === 'year' ? `${this.visibleMonths()} months` : 'month',
