@@ -81,6 +81,7 @@ NEW_COLUMNS = [
     ("events", "kind", "VARCHAR(10) NOT NULL DEFAULT 'action'"),
     ("accounts", "shared", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("users", "watchlist_seeded", "TINYINT(1) NOT NULL DEFAULT 0"),
+    ("users", "theme", "VARCHAR(10) NOT NULL DEFAULT 'auto'"),
     ("stock_info", "live_price", "DOUBLE NULL"),
     ("stock_info", "live_date", "DATE NULL"),
     ("stock_info", "live_at", "DATETIME NULL"),

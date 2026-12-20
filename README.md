@@ -135,6 +135,7 @@ settings. Then `docker compose up -d --build`.
 | POST | `/api/events` | Create event (`kind`: `reminder` (default, never completed) or `action` (can be ticked done)) |
 | PUT | `/api/events/{id}` | Update event |
 | DELETE | `/api/events/{id}` | Delete event |
+| GET/PUT | `/api/settings` | Your settings, kept with your account: `theme` (`auto` follows the system, `light`, `dark`), chosen with the switch in the top bar |
 | GET/POST | `/api/accounts` | Money accounts (budget, savings, investment) with an opening balance and date |
 | PUT/DELETE | `/api/accounts/{id}` | Update / delete (refused while cash-flow items use it) |
 | GET/POST | `/api/cash-flows` | Income, expense and transfer rules (once/daily/weekly/monthly/yearly, every N) |

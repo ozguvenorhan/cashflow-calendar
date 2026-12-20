@@ -8,6 +8,14 @@ TIME_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 
 
+class SettingsOut(BaseModel):
+    theme: Literal["auto", "light", "dark"]
+
+
+class SettingsIn(BaseModel):
+    theme: Literal["auto", "light", "dark"]
+
+
 class EventBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = ""

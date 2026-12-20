@@ -1,0 +1,14 @@
+<div class="switch" role="group" aria-label="Colour theme">
+  @for (o of options; track o.mode) {
+    <button
+      type="button"
+      [class.active]="theme.mode() === o.mode"
+      [attr.aria-pressed]="theme.mode() === o.mode"
+      [title]="o.label"
+      [attr.aria-label]="o.label"
+      (click)="theme.set(o.mode)"
+    >
+      <span aria-hidden="true">{{ o.icon }}</span>
+    </button>
+  }
+</div>

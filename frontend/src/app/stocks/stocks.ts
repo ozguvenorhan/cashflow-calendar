@@ -1,3 +1,4 @@
+import { ThemeSwitch } from '../theme-switch/theme-switch';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -32,7 +33,7 @@ interface Draft {
 
 @Component({
   selector: 'app-stocks',
-  imports: [AddStockDialog, PriceChart, RangeMeter, RouterLink],
+  imports: [AddStockDialog, PriceChart, RangeMeter, RouterLink, ThemeSwitch],
   templateUrl: './stocks.html',
   styleUrl: './stocks.scss',
 })

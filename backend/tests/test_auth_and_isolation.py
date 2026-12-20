@@ -486,3 +486,12 @@ def test_cash_flow_marker_color_is_optional_and_reaches_the_day_items(client):
     assert client.post("/api/cash-flows", json={**base, "marker_color": "red"}).status_code == 422
     days = client.get("/api/cashflow/days?start=2027-01-15&end=2027-01-15").json()
     assert sorted(i["marker_color"] for i in days[0]["items"]) == ["", "#ef4444"]
+
+
+def test_theme_setting_is_kept_per_user(client, entra):
+    a, b = bearer("user-a"), bearer("user-b")
+    assert client.get("/api/settings", headers=a).json() == {"theme": "auto"}
+    assert client.put("/api/settings", json={"theme": "dark"}, headers=a).json() == {"theme": "dark"}
+    assert client.get("/api/settings", headers=a).json() == {"theme": "dark"}
+    assert client.get("/api/settings", headers=b).json() == {"theme": "auto"}
+    assert client.put("/api/settings", json={"theme": "pink"}, headers=a).status_code == 422

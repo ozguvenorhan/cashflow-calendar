@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../auth/auth.service';
+import { ThemeService } from '../core/theme.service';
 
 interface NavItem {
   path: string;
@@ -19,6 +20,10 @@ interface NavItem {
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
+
+  constructor() {
+    inject(ThemeService).load();
+  }
 
   protected readonly collapsed = signal(Shell.initialCollapsed());
 

@@ -26,8 +26,7 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+@mixin dark-palette {
     --bg: #0b1120;
     --surface: #111827;
     --text: #e5e7eb;
@@ -51,7 +50,17 @@
     --viz-down: #d03b3b;
 
     color-scheme: dark;
+}
+
+// Automatic (follows the OS) unless the user picked a theme with the toggle.
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include dark-palette;
   }
+}
+
+:root[data-theme='dark'] {
+  @include dark-palette;
 }
 
 // Scrollbars: only the thumb is visible; the track blends into the background.

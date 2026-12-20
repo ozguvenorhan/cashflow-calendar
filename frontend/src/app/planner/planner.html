@@ -44,6 +44,7 @@
     <button type="button" [class.active]="store.view() === 'month'" (click)="store.setView('month')">Month</button>
     <button type="button" [class.active]="store.view() === 'year'" (click)="store.setView('year')">Year</button>
   </div>
+  <app-theme-switch />
 </header>
 
 @if (store.error(); as error) {

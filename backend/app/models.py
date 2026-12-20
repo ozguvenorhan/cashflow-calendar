@@ -31,6 +31,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     # The starter watchlist is added once, so removing a stock doesn't bring it back.
     watchlist_seeded: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Colour theme chosen in the app: "auto" (follow the system), "light" or "dark".
+    theme: Mapped[str] = mapped_column(String(10), default="auto")
 
 
 class Event(Base):

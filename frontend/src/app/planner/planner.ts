@@ -1,3 +1,4 @@
+import { ThemeSwitch } from '../theme-switch/theme-switch';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 
 import { CalendarMonth } from '../calendar-month/calendar-month';
@@ -10,7 +11,7 @@ import { DayPanel } from '../day-panel/day-panel';
 
 @Component({
   selector: 'app-planner',
-  imports: [CalendarMonth, CalendarYear, CashflowDialog, DayPanel],
+  imports: [CalendarMonth, CalendarYear, CashflowDialog, DayPanel, ThemeSwitch],
   templateUrl: './planner.html',
   styleUrl: './planner.scss',
   host: { '(window:mouseup)': 'store.endSelect()' },

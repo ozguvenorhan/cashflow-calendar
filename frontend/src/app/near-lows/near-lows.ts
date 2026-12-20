@@ -1,3 +1,4 @@
+import { ThemeSwitch } from '../theme-switch/theme-switch';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -16,7 +17,7 @@ interface CapOption {
 /** The NASDAQ-100 (or every NASDAQ company worth $1B+, on its own page), ranked by how close each price is to its low of the chosen range, a page at a time. */
 @Component({
   selector: 'app-near-lows',
-  imports: [RangeMeter, Sparkline],
+  imports: [RangeMeter, Sparkline, ThemeSwitch],
   templateUrl: './near-lows.html',
   styleUrl: './near-lows.scss',
 })
