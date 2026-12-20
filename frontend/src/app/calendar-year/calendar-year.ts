@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 
 import { CalendarStore, windowAround } from '../core/calendar-store';
-import { addMonths, fromIso, monthWeeks, quarterIndex, todayIso, toIso } from '../core/date-utils';
+import { addDays, addMonths, fromIso, monthWeeks, quarterIndex, todayIso, toIso } from '../core/date-utils';
 import { DateRange } from '../core/models';
 import { formatCompact } from '../core/money';
 
@@ -245,6 +245,17 @@ export class CalendarYear {
   protected isSelected(iso: string): boolean {
     const { start, end } = this.store.selection();
     return iso >= start && iso <= end;
+  }
+
+  /**
+   * True when a selected day begins (side -1) or ends (side 1) its band within a week row:
+   * the neighbour on that side is outside the selection, outside the month, or off the row.
+   */
+  protected bandEdge(iso: string, column: number, month: number, side: -1 | 1): boolean {
+    if (!this.isSelected(iso)) return false;
+    if (column === (side === -1 ? 0 : 6)) return true;
+    const neighbour = toIso(addDays(fromIso(iso), side));
+    return !this.inMonth(neighbour, month) || !this.isSelected(neighbour);
   }
 
   protected inMonth(iso: string, month: number): boolean {

@@ -23,6 +23,8 @@
                 [class.weekend]="i >= 5"
                 [class.today]="day === today"
                 [class.selected]="isSelected(day)"
+                [class.sel-left]="bandEdge(day, i, m.month, -1)"
+                [class.sel-right]="bandEdge(day, i, m.month, 1)"
                 [title]="info?.tip ?? ''"
                 (mousedown)="startDrag(day, $event)"
                 (mouseenter)="store.extendSelect(day)"

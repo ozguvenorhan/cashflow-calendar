@@ -105,8 +105,20 @@ header {
     color: var(--muted);
   }
 
+  // A selected range is a band: only the first and last day of each week row are rounded.
   &.selected {
     background: var(--selected);
+    border-radius: 0;
+
+    &.sel-left {
+      border-top-left-radius: 6px;
+      border-bottom-left-radius: 6px;
+    }
+
+    &.sel-right {
+      border-top-right-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
   }
 
   &.today .num {
