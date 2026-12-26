@@ -3,7 +3,7 @@ import { Observable, tap } from 'rxjs';
 
 import { errorDetail } from './calendar-store';
 import { CHART_YEARS, ChartYears, Discover, Universe, WatchItem, Watchlist } from './stock-models';
-import { HoldingInput, StocksApiService } from './stocks-api.service';
+import { HoldingInput, SellInput, StocksApiService } from './stocks-api.service';
 
 export const PAGE_SIZES = [10, 20, 50] as const;
 
@@ -151,6 +151,11 @@ export class StocksStore {
         this.loadWatchlist(); // put the old numbers back on screen
       },
     });
+  }
+
+  /** Sell a purchase: it leaves the card and goes to the Sales page. */
+  sellHolding(holdingId: number, sale: SellInput): Observable<WatchItem> {
+    return this.api.sellHolding(holdingId, sale).pipe(tap(() => this.loadWatchlist()));
   }
 
   removeHolding(holdingId: number): void {

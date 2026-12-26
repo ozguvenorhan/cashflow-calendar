@@ -1,0 +1,123 @@
+<header class="head">
+  <div>
+    <h1>Sold shares</h1>
+    <p class="sub">What you sold, what you paid and what you made. Sell a purchase from the <a routerLink="/stocks">Stocks</a> page.</p>
+  </div>
+  <div class="head-actions">
+    <app-theme-switch />
+  </div>
+</header>
+
+@if (error(); as message) {
+  <div class="error" role="alert">
+    {{ message }}
+    <button type="button" class="icon" (click)="error.set(null)" aria-label="Dismiss">×</button>
+  </div>
+}
+
+@if (data(); as all) {
+  @if (all.items.length) {
+    <section class="kpis" aria-label="Summary">
+      <div class="tile hero">
+        <span class="k">Profit from sales{{ symbol() ? ' · ' + symbol() : '' }}</span>
+        @if (totals().profit !== null) {
+          <strong class="hero-number delta" [class]="trend(totals().profit!)">
+            <span aria-hidden="true">{{ arrow(totals().profit!) }}</span> {{ signedUsd(totals().profit!) }}
+          </strong>
+          <span class="s">
+            @if (totals().pct !== null) {
+              {{ signedPct(totals().pct!) }} on
+            }
+            {{ usd(totals().invested) }} put in
+          </span>
+        } @else {
+          <strong class="hero-number muted">—</strong>
+          <span class="s">Add the money put in to see the profit</span>
+        }
+      </div>
+      <div class="tile">
+        <span class="k">Sales</span>
+        <strong class="tile-value">{{ totals().count }}</strong>
+        <span class="s">{{ usd(totals().proceeds) }} received</span>
+      </div>
+    </section>
+
+    @if (totals().withoutCost) {
+      <p class="note">
+        The profit leaves out {{ totals().withoutCost }}
+        {{ totals().withoutCost === 1 ? 'sale' : 'sales' }} with no money put in.
+      </p>
+    }
+
+    @if (symbols().length > 1) {
+      <div class="filter" role="group" aria-label="Show one stock">
+        <button type="button" [class.on]="!symbol()" [attr.aria-pressed]="!symbol()" (click)="symbol.set(null)">All</button>
+        @for (s of symbols(); track s) {
+          <button type="button" [class.on]="symbol() === s" [attr.aria-pressed]="symbol() === s" (click)="symbol.set(s)">{{ s }}</button>
+        }
+      </div>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Stock</th>
+            <th class="num">Shares</th>
+            <th>Bought</th>
+            <th>Sold</th>
+            <th>Held</th>
+            <th class="num">Put in</th>
+            <th class="num">Received</th>
+            <th class="num">Profit</th>
+            <th>Paid into</th>
+            <th><span class="sr">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of rows(); track s.id) {
+            <tr>
+              <td>
+                <strong>{{ s.symbol }}</strong>
+                <span class="company">{{ s.name }}</span>
+              </td>
+              <td class="num">{{ s.shares }}</td>
+              <td>{{ day(s.purchased_on) }}</td>
+              <td>{{ day(s.sold_on) }}</td>
+              <td>{{ held(s.days_held) }}</td>
+              <td class="num">{{ s.invested !== null ? usd(s.invested) : '—' }}</td>
+              <td class="num">{{ usd(s.proceeds) }}</td>
+              <td class="num">
+                @if (s.profit !== null) {
+                  <span class="delta" [class]="trend(s.profit)">
+                    <span aria-hidden="true">{{ arrow(s.profit) }}</span> {{ signedUsd(s.profit) }}
+                    @if (s.profit_pct !== null) {
+                      <small>({{ signedPct(s.profit_pct) }})</small>
+                    }
+                  </span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td>{{ s.account_name ?? '—' }}</td>
+              <td class="num">
+                <button type="button" class="quiet" (click)="editing.set(s)" [attr.aria-label]="'Edit the sale of ' + s.symbol" title="Edit this sale">Edit</button>
+                <button type="button" class="icon quiet" (click)="remove(s)" aria-label="Delete this record" title="Delete this record">×</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="empty">
+      Nothing sold yet. On the <a routerLink="/stocks">Stocks</a> page, press <strong>Sell</strong> next to a purchase and it will appear here.
+    </p>
+  }
+} @else if (!error()) {
+  <p class="empty">Loading…</p>
+}
+
+@if (editing(); as sale) {
+  <app-edit-sale-dialog [sale]="sale" (closed)="editing.set(null)" (saved)="saved()" />
+}

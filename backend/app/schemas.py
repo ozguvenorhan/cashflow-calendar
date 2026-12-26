@@ -175,11 +175,54 @@ class HoldingIn(BaseModel):
 
 class HoldingOut(BaseModel):
     id: int
+    bought_on: date  # the day it was added (the default purchase date when selling)
     shares: float
     invested: float | None
     value: float | None  # what these shares are worth now
     profit: float | None  # value - invested (None until the money put in is known)
     profit_pct: float | None
+
+
+class SellIn(BaseModel):
+    """Selling one purchase: the purchase is confirmed (date and cost can be corrected), then the sale."""
+
+    purchased_on: date
+    sold_on: date
+    invested: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    proceeds: Decimal = Field(ge=0, max_digits=14, decimal_places=2)  # money received
+    # Pay the money into this account (adds a one-off income item on the sell date); None = don't.
+    account_id: int | None = None
+
+
+class SaleIn(SellIn):
+    """Correcting a recorded sale: everything in a sale, plus the number of shares."""
+
+    shares: Decimal = Field(gt=0, max_digits=18, decimal_places=4)
+
+
+class SaleOut(BaseModel):
+    id: int
+    symbol: str
+    name: str
+    shares: float
+    invested: float | None
+    proceeds: float
+    profit: float | None  # proceeds - invested (None when the cost was never entered)
+    profit_pct: float | None
+    purchased_on: date
+    sold_on: date
+    days_held: int
+    account_id: int | None  # the account the money went into
+    account_name: str | None
+
+
+class SalesOut(BaseModel):
+    items: list[SaleOut]  # newest sale first
+    total_invested: float | None  # over the sales where the cost is known
+    total_proceeds: float | None  # over those same sales
+    total_profit: float | None
+    total_profit_pct: float | None
+    sales_without_cost: int
 
 
 class WatchItemOut(BaseModel):

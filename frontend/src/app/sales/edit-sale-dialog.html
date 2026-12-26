@@ -1,0 +1,78 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+
+<form class="dialog" role="dialog" [attr.aria-label]="'Edit the sale of ' + sale().symbol" (ngSubmit)="submit()">
+  <h2>Edit sale · {{ sale().symbol }}</h2>
+  <p class="note">{{ sale().name }}</p>
+
+  <label>
+    Shares
+    <input type="number" name="shares" min="0" step="any" inputmode="decimal" [ngModel]="shares()" (ngModelChange)="shares.set($event)" />
+  </label>
+
+  <fieldset>
+    <legend>Bought</legend>
+    <label>
+      Purchase date
+      <input type="date" name="purchasedOn" [max]="today" [ngModel]="purchasedOn()" (ngModelChange)="purchasedOn.set($event)" />
+    </label>
+    <label>
+      Money put in <span class="opt">(US dollars)</span>
+      <span class="money">
+        <span class="unit" aria-hidden="true">$</span>
+        <input type="number" name="invested" min="0" step="0.01" inputmode="decimal" placeholder="amount paid" [ngModel]="invested()" (ngModelChange)="invested.set($event)" />
+      </span>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Sold</legend>
+    <label>
+      Sell date
+      <input type="date" name="soldOn" [min]="purchasedOn()" [ngModel]="soldOn()" (ngModelChange)="soldOn.set($event)" />
+    </label>
+    <label>
+      Amount received <span class="opt">(US dollars)</span>
+      <span class="money">
+        <span class="unit" aria-hidden="true">$</span>
+        <input type="number" name="proceeds" min="0" step="0.01" inputmode="decimal" placeholder="amount you got" [ngModel]="proceeds()" (ngModelChange)="proceeds.set($event)" />
+      </span>
+    </label>
+  </fieldset>
+
+  @if (accounts().length) {
+    <label>
+      Money went into
+      <select name="account" [ngModel]="accountId() ?? ''" (ngModelChange)="chooseAccount($event)">
+        <option value="">Not added to an account</option>
+        @for (a of accounts(); track a.id) {
+          <option [value]="a.id">{{ a.name }}</option>
+        }
+      </select>
+      <span class="hint">The account's income item follows these figures: changed, added or removed.</span>
+    </label>
+  }
+
+  <p class="result" aria-live="polite">
+    @if (profit(); as p) {
+      Profit
+      <strong class="delta" [class]="trend(p.profit)">
+        {{ signedUsd(p.profit) }}
+        @if (p.pct !== null) {
+          <small>({{ signedPct(p.pct) }})</small>
+        }
+      </strong>
+    } @else {
+      <span class="muted">Enter the money put in and the amount received to see the profit.</span>
+    }
+  </p>
+
+  @if (error(); as message) {
+    <p class="err" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <span class="spacer"></span>
+    <button type="button" (click)="closed.emit()">Cancel</button>
+    <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+  </div>
+</form>

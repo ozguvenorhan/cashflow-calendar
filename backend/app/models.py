@@ -207,3 +207,28 @@ class Holding(Base):
     # Total paid for these shares in USD; unknown (None) for holdings entered before this existed.
     invested: Mapped[Decimal | None] = mapped_column(EncryptedDecimal, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class SoldHolding(Base):
+    """A purchase that has been sold: what was bought, what it was sold for, and when.
+
+    Keeps its own symbol and name so the record survives unfollowing the stock.
+    """
+
+    __tablename__ = "sold_holdings"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    symbol: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(200), default="")
+    shares: Mapped[Decimal] = mapped_column(EncryptedDecimal)
+    # Money paid for the shares; unknown (None) if it was never entered.
+    invested: Mapped[Decimal | None] = mapped_column(EncryptedDecimal, nullable=True)
+    # Money received for the shares when they were sold.
+    proceeds: Mapped[Decimal] = mapped_column(EncryptedDecimal)
+    purchased_on: Mapped[date] = mapped_column(Date)
+    sold_on: Mapped[date] = mapped_column(Date, index=True)
+    # The account the money was paid into, and the one-off income item that did it (None = not linked).
+    account_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cash_flow_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

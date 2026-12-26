@@ -81,6 +81,15 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
   rows as you like with "+ Add shares". Each row shows what it's worth now and its profit; each card and the
   page total add them up. A row with no money entered counts toward the value but not the profit (the page says so).
   Unfollowing a stock deletes its purchases, after asking.
+- **Selling:** each purchase row has a **Sell** button. The popup shows the purchase date (the day the row was
+  added) and the money put in, both editable, then asks for the **sell date** (today) and the **amount received**; the
+  profit (received − put in, with %) is worked out as you type. The whole purchase is sold: it leaves the Stocks page and
+  moves to the **Sold shares** page (`/sales`), which lists every sale (stock, shares, bought, sold, time held, put in,
+  received, profit), totals them, can be narrowed to one stock, and lets you **edit** (shares, both dates, put in, received, and the account) or delete a record. Editing keeps the account's income item in step: it is changed, added or removed to match. Sales keep their own
+  symbol and name, so unfollowing a stock doesn't remove them. A sale with no money put in has no profit and is left out of the totals.
+  The popup can also **add the money to an account**: it creates a one-off income item ("Sold 10 NVDA") for the amount received
+  on the sell date, so the balance and calendar include it. The sale remembers that item, and deleting the sale removes it too.
+  The account must exist on the sell date and the amount must be above 0.
 - **Where today's price sits:** `(price − low) / (high − low)`, so a low of $50, a high of $70 and a price of
   $52 is 10% of the way up the range, 4% above the low. Low and high are the lowest and highest *closing*
   prices of the range (the same numbers the chart draws). A company with less history than the range, like
@@ -103,7 +112,7 @@ The **Near 1-year low** page ranks the NASDAQ-100 by how close each price is to 
 
 ## Encrypted money values
 
-Account opening balances, cash-flow amounts and stock purchases (shares and money put in) are encrypted before they reach
+Account opening balances, cash-flow amounts, stock purchases and sales (shares, money put in and received) are encrypted before they reach
 MySQL (`backend/app/crypto.py`, Fernet), so querying the tables shows `enc1:…` text. Names, dates and plan details are not encrypted.
 Make a key with `python -m app.crypto` and set `DATA_ENCRYPTION_KEY` (`backend/.env`, or `.env` for Docker). On the next start
 the server converts the columns to text and encrypts what is already stored. **Back the key up: without it the values can't be
@@ -145,6 +154,10 @@ settings. Then `docker compose up -d --build`.
 | DELETE | `/api/stocks/watchlist/{id}` | Stop following (deletes its purchases) |
 | POST | `/api/stocks/watchlist/{id}/holdings` | Add a purchase: `shares` and optional `invested` (money put in) |
 | PUT/DELETE | `/api/stocks/holdings/{id}` | Change / remove a purchase |
+| POST | `/api/stocks/holdings/{id}/sell` | Sell a purchase: `purchased_on`, `sold_on`, optional `invested`, `proceeds` (money received), optional `account_id` (adds the money as income). Moves it to the sales record |
+| GET | `/api/stocks/sales` | Your sales, newest first, with profit per sale and in total |
+| PUT | `/api/stocks/sales/{id}` | Correct a sale (`shares`, `purchased_on`, `sold_on`, `invested`, `proceeds`, `account_id`); the account's income item is updated, added or removed to match |
+| DELETE | `/api/stocks/sales/{id}` | Delete a sales record (and the income item it added to an account) |
 | GET | `/api/stocks/discover?universe=&min_market_cap=&max_market_cap=&sectors=&page=&page_size=&years=` | `universe` is `nasdaq100` (default) or `nasdaq1b` (all NASDAQ companies worth $1B+). The universe, closest to its low over `years` (1–5, default 1) first, one page at a time, with sectors (repeat `sectors=` to choose several) and your follow state |
 | GET | `/api/stocks/search?q=` | Find a NASDAQ stock by name or symbol |
 | POST | `/api/stocks/refresh` | Re-fetch your followed stocks now |

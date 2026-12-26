@@ -22,6 +22,8 @@ export type StockStatus = 'ready' | 'loading' | 'error';
 /** One purchase: shares, and the money put in for them (null if never entered). */
 export interface Holding {
   id: number;
+  /** The day it was added: the default purchase date when selling. */
+  bought_on: string;
   shares: number;
   invested: number | null;
   value: number | null;
@@ -121,3 +123,32 @@ export const FULL_YEAR_DAYS = 200;
 
 export const CHART_YEARS = [1, 2, 3, 4, 5] as const;
 export type ChartYears = (typeof CHART_YEARS)[number];
+
+/** A sold purchase. */
+export interface Sale {
+  id: number;
+  symbol: string;
+  name: string;
+  shares: number;
+  invested: number | null;
+  /** Money received. */
+  proceeds: number;
+  /** proceeds - invested; null when the cost was never entered. */
+  profit: number | null;
+  profit_pct: number | null;
+  purchased_on: string;
+  sold_on: string;
+  days_held: number;
+  /** The account the money was paid into (null = not linked). */
+  account_id: number | null;
+  account_name: string | null;
+}
+
+export interface Sales {
+  items: Sale[];
+  total_invested: number | null;
+  total_proceeds: number | null;
+  total_profit: number | null;
+  total_profit_pct: number | null;
+  sales_without_cost: number;
+}

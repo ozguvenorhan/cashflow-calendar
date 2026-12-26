@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
@@ -6,16 +7,21 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import stocks_service as svc
+from ..access import can_see_account, visible_accounts
 from ..auth import CurrentUser, current_user
 from ..database import get_db
 from ..marketdata import MarketDataError
-from ..models import Holding, StockInfo, User, WatchItem
+from ..models import Account, CashFlow, Holding, SoldHolding, StockInfo, User, WatchItem
 from ..sectors import THEMES, tags_for
 from ..schemas import (
     DiscoverItemOut,
     DiscoverOut,
     HoldingIn,
     HoldingOut,
+    SaleIn,
+    SaleOut,
+    SalesOut,
+    SellIn,
     SearchHitOut,
     SectorCount,
     StockStatsOut,
@@ -60,6 +66,7 @@ def _holding_out(h: Holding, price: float | None) -> HoldingOut:
     profit = None if value is None or invested is None else _round(value - invested)
     return HoldingOut(
         id=h.id,
+        bought_on=h.created_at.date() if h.created_at else date.today(),
         shares=shares,
         invested=invested,
         value=value,
@@ -209,6 +216,158 @@ def update_holding(
 @router.delete("/holdings/{holding_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_holding(holding_id: int, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
     db.delete(_get_holding(db, holding_id, user.id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _pay_into_account(
+    db: Session,
+    user_id: str,
+    payload: SellIn,
+    symbol: str,
+    name: str,
+    shares: Decimal,
+    flow: CashFlow | None,
+) -> CashFlow | None:
+    """Make the sale's money arrive in the chosen account as a one-off income item.
+
+    Creates the item, or changes `flow` (the item an earlier save made) to match; with no account
+    chosen, an existing item is removed. Returns the item that now stands for the sale, if any.
+    """
+    if payload.account_id is None:
+        if flow is not None:
+            db.delete(flow)
+        return None
+    account = db.get(Account, payload.account_id)
+    if not can_see_account(account, user_id):
+        raise HTTPException(status_code=400, detail="That account does not exist")
+    if payload.proceeds <= 0:
+        raise HTTPException(status_code=422, detail="There is no money to add to the account (the amount received is 0)")
+    if payload.sold_on < account.opening_date:
+        raise HTTPException(
+            status_code=400,
+            detail=f"'{account.name}' starts on {account.opening_date.isoformat()}, so money can't be added before that",
+        )
+    if flow is None:
+        flow = CashFlow(user_id=user_id, kind="income", recurrence="once")
+        db.add(flow)
+    flow.name = f"Sold {shares.normalize():f} {symbol}"
+    flow.amount = payload.proceeds
+    flow.account_id = account.id
+    flow.start_date = payload.sold_on
+    flow.note = f"Sale of {name} shares"
+    db.flush()
+    return flow
+
+
+@router.post("/holdings/{holding_id}/sell", response_model=WatchItemOut, status_code=status.HTTP_201_CREATED)
+def sell_holding(
+    holding_id: int, payload: SellIn, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)
+):
+    """Sell a whole purchase: it moves to the sales record and leaves the stock's card."""
+    holding = _get_holding(db, holding_id, user.id)
+    if payload.sold_on < payload.purchased_on:
+        raise HTTPException(status_code=422, detail="The sell date can't be before the purchase date")
+    item = db.get(WatchItem, holding.watch_item_id)
+    flow = _pay_into_account(db, user.id, payload, item.symbol, item.name, holding.shares, None)
+    sale = SoldHolding(
+        user_id=user.id,
+        symbol=item.symbol,
+        name=item.name,
+        shares=holding.shares,
+        invested=payload.invested,
+        proceeds=payload.proceeds,
+        purchased_on=payload.purchased_on,
+        sold_on=payload.sold_on,
+        account_id=payload.account_id,
+        cash_flow_id=flow.id if flow else None,
+    )
+    db.add(sale)
+    db.delete(holding)
+    db.commit()
+    return _watch_items_out(db, [item])[0]
+
+
+def _sale_out(s: SoldHolding, account_names: dict[int, str]) -> SaleOut:
+    invested = None if s.invested is None else float(s.invested)
+    proceeds = float(s.proceeds)
+    profit = None if invested is None else _round(proceeds - invested)
+    return SaleOut(
+        id=s.id,
+        symbol=s.symbol,
+        name=s.name,
+        shares=float(s.shares),
+        invested=invested,
+        proceeds=_round(proceeds),
+        profit=profit,
+        profit_pct=_round(profit / invested * 100) if profit is not None and invested else None,
+        purchased_on=s.purchased_on,
+        sold_on=s.sold_on,
+        days_held=(s.sold_on - s.purchased_on).days,
+        account_id=s.account_id,
+        account_name=account_names.get(s.account_id) if s.account_id else None,
+    )
+
+
+@router.get("/sales", response_model=SalesOut)
+def sales(db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
+    """Everything you sold, newest first, with the profit of each sale and in total."""
+    rows = db.scalars(select(SoldHolding).where(SoldHolding.user_id == user.id)).all()
+    names = {a.id: a.name for a in db.scalars(visible_accounts(user.id))}
+    items = sorted((_sale_out(r, names) for r in rows), key=lambda i: (i.sold_on, i.id), reverse=True)
+    known = [i for i in items if i.invested is not None]
+    invested = sum(i.invested for i in known) if known else None
+    proceeds = sum(i.proceeds for i in known) if known else None
+    profit = sum(i.profit for i in known) if known else None
+    return SalesOut(
+        items=items,
+        total_invested=_round(invested),
+        total_proceeds=_round(proceeds),
+        total_profit=_round(profit),
+        total_profit_pct=_round(profit / invested * 100) if profit is not None and invested else None,
+        sales_without_cost=len(items) - len(known),
+    )
+
+
+def _get_sale(db: Session, sale_id: int, user_id: str) -> SoldHolding:
+    sale = db.get(SoldHolding, sale_id)
+    if sale is None or sale.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Sale not found")
+    return sale
+
+
+@router.put("/sales/{sale_id}", response_model=SaleOut)
+def update_sale(
+    sale_id: int, payload: SaleIn, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)
+):
+    """Correct a recorded sale. The income it added to an account is kept in step (changed, added or removed)."""
+    sale = _get_sale(db, sale_id, user.id)
+    if payload.sold_on < payload.purchased_on:
+        raise HTTPException(status_code=422, detail="The sell date can't be before the purchase date")
+    flow = db.get(CashFlow, sale.cash_flow_id) if sale.cash_flow_id is not None else None
+    if flow is not None and flow.user_id != user.id:
+        flow = None  # not ours to change; a new item is made instead
+    flow = _pay_into_account(db, user.id, payload, sale.symbol, sale.name, payload.shares, flow)
+    sale.shares = payload.shares
+    sale.invested = payload.invested
+    sale.proceeds = payload.proceeds
+    sale.purchased_on = payload.purchased_on
+    sale.sold_on = payload.sold_on
+    sale.account_id = payload.account_id
+    sale.cash_flow_id = flow.id if flow else None
+    db.commit()
+    names = {a.id: a.name for a in db.scalars(visible_accounts(user.id))}
+    return _sale_out(sale, names)
+
+
+@router.delete("/sales/{sale_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_sale(sale_id: int, db: Session = Depends(get_db), user: CurrentUser = Depends(current_user)):
+    sale = _get_sale(db, sale_id, user.id)
+    if sale.cash_flow_id is not None:  # take the money back out of the account too
+        flow = db.get(CashFlow, sale.cash_flow_id)
+        if flow is not None:
+            db.delete(flow)
+    db.delete(sale)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

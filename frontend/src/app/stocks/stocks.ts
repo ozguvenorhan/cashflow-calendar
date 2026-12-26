@@ -15,6 +15,7 @@ import { Point, RangeStats, rangeStats, reachesBack, sliceYears } from '../core/
 import { StocksStore } from '../core/stocks-store';
 import { errorDetail } from '../core/calendar-store';
 import { AddStockDialog } from './add-stock-dialog';
+import { SellDialog } from './sell-dialog';
 import { PriceChart } from './price-chart';
 import { RangeMeter } from './range-meter';
 
@@ -33,7 +34,7 @@ interface Draft {
 
 @Component({
   selector: 'app-stocks',
-  imports: [AddStockDialog, PriceChart, RangeMeter, RouterLink, ThemeSwitch],
+  imports: [AddStockDialog, SellDialog, PriceChart, RangeMeter, RouterLink, ThemeSwitch],
   templateUrl: './stocks.html',
   styleUrl: './stocks.scss',
 })
@@ -41,6 +42,8 @@ export class Stocks implements OnInit, OnDestroy {
   protected readonly store = inject(StocksStore);
 
   protected readonly adding = signal(false);
+  /** The purchase being sold in the popup. */
+  protected readonly selling = signal<{ item: WatchItem; holding: Holding } | null>(null);
   /** Cards currently showing their table view instead of the chart. */
   protected readonly tables = signal<ReadonlySet<number>>(new Set());
   /** A purchase being typed in, per card, before it is saved. */

@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./stocks/stocks').then((m) => m.Stocks),
       },
       {
+        path: 'sales',
+        title: 'Sold shares · Planner',
+        loadComponent: () => import('./sales/sales').then((m) => m.Sales),
+      },
+      {
         path: 'near-lows',
         title: 'Near 1-year low · Planner',
         loadComponent: () => import('./near-lows/near-lows').then((m) => m.NearLows),

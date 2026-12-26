@@ -82,6 +82,8 @@ NEW_COLUMNS = [
     ("accounts", "shared", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("users", "watchlist_seeded", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("users", "theme", "VARCHAR(10) NOT NULL DEFAULT 'auto'"),
+    ("sold_holdings", "account_id", "INT NULL"),
+    ("sold_holdings", "cash_flow_id", "INT NULL"),
     ("stock_info", "live_price", "DOUBLE NULL"),
     ("stock_info", "live_date", "DATE NULL"),
     ("stock_info", "live_at", "DATETIME NULL"),
@@ -129,6 +131,9 @@ ENCRYPTED_COLUMNS = [
     ("cash_flows", "id", "amount", False),
     ("holdings", "id", "shares", False),
     ("holdings", "id", "invested", True),
+    ("sold_holdings", "id", "shares", False),
+    ("sold_holdings", "id", "invested", True),
+    ("sold_holdings", "id", "proceeds", False),
 ]
 
 

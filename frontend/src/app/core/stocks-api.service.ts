@@ -2,12 +2,27 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Discover, SearchHit, Universe, WatchItem, Watchlist } from './stock-models';
+import { Discover, Sale, Sales, SearchHit, Universe, WatchItem, Watchlist } from './stock-models';
 
 export interface HoldingInput {
   shares: number;
   /** Money put in, in USD; null when not known. */
   invested: number | null;
+}
+
+export interface SellInput {
+  purchased_on: string;
+  sold_on: string;
+  /** Money paid; null when not known. */
+  invested: number | null;
+  /** Money received. */
+  proceeds: number;
+  /** Pay the money into this account; null = don't. */
+  account_id: number | null;
+}
+
+export interface SaleInput extends SellInput {
+  shares: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -67,6 +82,35 @@ export class StocksApiService {
 
   removeHolding(holdingId: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/holdings/${holdingId}`);
+  }
+
+  sellHolding(holdingId: number, sale: SellInput): Observable<WatchItem> {
+    return this.http.post<WatchItem>(`${this.base}/holdings/${holdingId}/sell`, {
+      purchased_on: sale.purchased_on,
+      sold_on: sale.sold_on,
+      invested: sale.invested === null ? null : String(sale.invested),
+      proceeds: String(sale.proceeds),
+      account_id: sale.account_id,
+    });
+  }
+
+  getSales(): Observable<Sales> {
+    return this.http.get<Sales>(`${this.base}/sales`);
+  }
+
+  updateSale(id: number, sale: SaleInput): Observable<Sale> {
+    return this.http.put<Sale>(`${this.base}/sales/${id}`, {
+      shares: String(sale.shares),
+      purchased_on: sale.purchased_on,
+      sold_on: sale.sold_on,
+      invested: sale.invested === null ? null : String(sale.invested),
+      proceeds: String(sale.proceeds),
+      account_id: sale.account_id,
+    });
+  }
+
+  removeSale(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/sales/${id}`);
   }
 
   private body(h: HoldingInput): { shares: string; invested: string | null } {

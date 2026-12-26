@@ -205,7 +205,8 @@
                 </label>
                 <button type="button" class="icon quiet" (click)="removeHolding(item, h)" aria-label="Remove this purchase" title="Remove this purchase">×</button>
 
-                <p class="sum">
+                <div class="sum">
+                  <span>
                   @if (h.value !== null) {
                     Worth <strong>{{ usd(h.value) }}</strong>
                     @if (h.profit !== null && h.profit_pct !== null) {
@@ -217,7 +218,9 @@
                       · <span class="muted">add the money put in to see the profit</span>
                     }
                   }
-                </p>
+                  </span>
+                  <button type="button" class="sell" (click)="selling.set({ item, holding: h })" [title]="'Sell this purchase of ' + item.symbol">Sell</button>
+                </div>
               </div>
             }
 
@@ -308,6 +311,10 @@
   </p>
 } @else if (!store.error()) {
   <p class="state pad">Loading your stocks…</p>
+}
+
+@if (selling(); as sale) {
+  <app-sell-dialog [item]="sale.item" [holding]="sale.holding" (closed)="selling.set(null)" />
 }
 
 @if (adding()) {

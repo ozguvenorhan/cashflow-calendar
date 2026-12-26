@@ -818,3 +818,192 @@ def test_a_failed_stock_is_remembered_until_it_downloads(env):
     client.get("/api/stocks/discover")
     progress = client.get("/api/stocks/discover").json()["progress"]
     assert progress["failed"] == 1 and progress["stage"] == "stalled" and "no prices" in progress["detail"]
+
+
+# ---- selling a purchase: it moves to the sales record --------------------------------------
+
+def sell(client, holding_id, user="user-a", **over):
+    body = {"purchased_on": "2026-01-05", "sold_on": "2026-06-05", "invested": "1000", "proceeds": "1250.75"}
+    body.update(over)
+    return client.post(f"/api/stocks/holdings/{holding_id}/sell", json=body, headers={"X-Test-User": user})
+
+
+def test_selling_moves_the_purchase_off_the_card_and_into_sales(env):
+    client, _, _ = env
+    nvda = item(client, "NVDA")
+    add_holding(client, nvda["id"], 10, 1000)
+    keep = add_holding(client, nvda["id"], 5, 600).json()["holdings"][1]
+    first = item(client, "NVDA")["holdings"][0]
+    assert first["bought_on"]  # the default date offered in the sell popup
+
+    r = sell(client, first["id"])
+    assert r.status_code == 201
+    assert [h["id"] for h in r.json()["holdings"]] == [keep["id"]]  # only the unsold purchase is left
+
+    data = client.get("/api/stocks/sales", headers={"X-Test-User": "user-a"}).json()
+    [sale] = data["items"]
+    assert (sale["symbol"], sale["shares"], sale["invested"], sale["proceeds"]) == ("NVDA", 10, 1000, 1250.75)
+    assert sale["profit"] == 250.75 and sale["profit_pct"] == 25.08
+    assert sale["days_held"] == 151 and sale["purchased_on"] == "2026-01-05"
+    assert data["total_profit"] == 250.75 and data["sales_without_cost"] == 0
+
+
+def test_sales_survive_unfollowing_and_totals_add_up(env):
+    client, _, _ = env
+    nvda = item(client, "NVDA")
+    a = add_holding(client, nvda["id"], 10, 1000).json()["holdings"][0]
+    sell(client, a["id"], proceeds="1200")                                   # +200
+    b = add_holding(client, nvda["id"], 4, 500).json()["holdings"][0]
+    sell(client, b["id"], invested="500", proceeds="450", sold_on="2026-07-01")              # -50, newer
+    c = add_holding(client, nvda["id"], 2).json()["holdings"][0]
+    sell(client, c["id"], invested=None, proceeds="300")                     # cost unknown
+    assert client.delete(f"/api/stocks/watchlist/{nvda['id']}").status_code == 204
+
+    data = client.get("/api/stocks/sales", headers={"X-Test-User": "user-a"}).json()
+    assert len(data["items"]) == 3 and data["items"][0]["sold_on"] == "2026-07-01"  # newest first
+    assert data["total_invested"] == 1500 and data["total_proceeds"] == 1650 and data["total_profit"] == 150
+    assert data["total_profit_pct"] == 10 and data["sales_without_cost"] == 1
+    unknown = next(i for i in data["items"] if i["invested"] is None)
+    assert unknown["profit"] is None and unknown["proceeds"] == 300
+
+
+def test_sell_is_validated_and_private_to_the_user(env):
+    client, _, _ = env
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    assert sell(client, h["id"], sold_on="2025-12-31").status_code == 422     # sold before bought
+    assert sell(client, h["id"], proceeds="-1").status_code == 422
+    assert sell(client, h["id"], user="user-b").status_code == 404            # someone else's purchase
+    assert len(item(client, "NVDA")["holdings"]) == 1                          # nothing happened
+    assert sell(client, 99999).status_code == 404
+
+    assert sell(client, h["id"]).status_code == 201
+    assert sell(client, h["id"]).status_code == 404                            # can't sell it twice
+    sale_id = client.get("/api/stocks/sales", headers={"X-Test-User": "user-a"}).json()["items"][0]["id"]
+    assert client.get("/api/stocks/sales", headers={"X-Test-User": "user-b"}).json()["items"] == []
+    assert client.delete(f"/api/stocks/sales/{sale_id}", headers={"X-Test-User": "user-b"}).status_code == 404
+    assert client.delete(f"/api/stocks/sales/{sale_id}", headers={"X-Test-User": "user-a"}).status_code == 204
+
+
+# ---- paying the sale into an account ---------------------------------------------------------
+
+def make_account(client, name="Investments", opening="2026-01-01", user="user-a"):
+    r = client.post("/api/accounts", json={"name": name, "kind": "investment", "opening_balance": "100",
+                                           "opening_date": opening}, headers={"X-Test-User": user})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_selling_into_an_account_adds_the_money_and_deleting_the_sale_takes_it_back(env):
+    client, _, _ = env
+    acct = make_account(client)
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    assert sell(client, h["id"], account_id=acct, proceeds="1250.75").status_code == 201
+
+    flows = client.get("/api/cash-flows", headers={"X-Test-User": "user-a"}).json()
+    [flow] = flows
+    assert (flow["kind"], flow["amount"], flow["account_id"], flow["start_date"], flow["recurrence"]) == \
+        ("income", 1250.75, acct, "2026-06-05", "once")
+    assert flow["name"] == "Sold 10 NVDA"
+    days = client.get("/api/cashflow/days?start=2026-06-04&end=2026-06-06", headers={"X-Test-User": "user-a"}).json()
+    before, on_day = (d["balances"][str(acct)] for d in days[:2])
+    assert on_day - before == pytest.approx(1250.75)  # the balance jumps on the sell day
+
+    [sale] = client.get("/api/stocks/sales", headers={"X-Test-User": "user-a"}).json()["items"]
+    assert sale["account_id"] == acct and sale["account_name"] == "Investments"
+
+    assert client.delete(f"/api/stocks/sales/{sale['id']}", headers={"X-Test-User": "user-a"}).status_code == 204
+    assert client.get("/api/cash-flows", headers={"X-Test-User": "user-a"}).json() == []
+
+
+def test_selling_without_an_account_adds_no_income(env):
+    client, _, _ = env
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    assert sell(client, h["id"]).status_code == 201
+    assert client.get("/api/cash-flows", headers={"X-Test-User": "user-a"}).json() == []
+    assert client.get("/api/stocks/sales", headers={"X-Test-User": "user-a"}).json()["items"][0]["account_name"] is None
+
+
+def test_paying_into_an_account_is_checked_and_nothing_changes_on_refusal(env):
+    client, _, _ = env
+    mine = make_account(client)
+    theirs = make_account(client, "Private", user="user-b")
+    late = make_account(client, "Late", opening="2026-09-01")
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    assert sell(client, h["id"], account_id=theirs).status_code == 400      # not your account
+    assert sell(client, h["id"], account_id=99999).status_code == 400
+    assert sell(client, h["id"], account_id=late).status_code == 400        # sold before the account started
+    assert sell(client, h["id"], account_id=mine, proceeds="0").status_code == 422  # no money to add
+    assert len(item(client, "NVDA")["holdings"]) == 1                         # still unsold
+    assert client.get("/api/cash-flows", headers={"X-Test-User": "user-a"}).json() == []
+
+
+# ---- editing a recorded sale -------------------------------------------------------------------
+
+def sale_body(**over):
+    body = {"shares": "10", "purchased_on": "2026-01-05", "sold_on": "2026-06-05", "invested": "1000",
+            "proceeds": "1250.75", "account_id": None}
+    body.update(over)
+    return body
+
+
+def put_sale(client, sale_id, user="user-a", **over):
+    return client.put(f"/api/stocks/sales/{sale_id}", json=sale_body(**over), headers={"X-Test-User": user})
+
+
+def only_sale(client, user="user-a"):
+    return client.get("/api/stocks/sales", headers={"X-Test-User": user}).json()["items"][0]
+
+
+def flows(client, user="user-a"):
+    return client.get("/api/cash-flows", headers={"X-Test-User": user}).json()
+
+
+def test_editing_a_sale_changes_its_figures_and_the_profit(env):
+    client, _, _ = env
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    sell(client, h["id"])
+    sale_id = only_sale(client)["id"]
+    r = put_sale(client, sale_id, shares="8", invested="900", proceeds="1000", sold_on="2026-07-01", purchased_on="2026-02-01")
+    assert r.status_code == 200
+    out = r.json()
+    assert (out["shares"], out["invested"], out["proceeds"], out["profit"], out["profit_pct"]) == (8, 900, 1000, 100, 11.11)
+    assert (out["purchased_on"], out["sold_on"], out["days_held"]) == ("2026-02-01", "2026-07-01", 150)
+    assert only_sale(client)["proceeds"] == 1000                      # it was saved, not just echoed
+    assert put_sale(client, sale_id, invested=None).json()["profit"] is None  # cost can be cleared
+
+
+def test_editing_keeps_the_account_income_in_step(env):
+    client, _, _ = env
+    acct = make_account(client)
+    other = make_account(client, "Savings")
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    sell(client, h["id"])                                              # sold without an account
+    sale_id = only_sale(client)["id"]
+    assert flows(client) == []
+
+    put_sale(client, sale_id, account_id=acct)                         # link it: income appears
+    [f] = flows(client)
+    assert (f["account_id"], f["amount"], f["start_date"]) == (acct, 1250.75, "2026-06-05")
+
+    put_sale(client, sale_id, account_id=other, proceeds="1300", sold_on="2026-06-10", shares="9")
+    [f] = flows(client)                                                # the same item, changed
+    assert (f["account_id"], f["amount"], f["start_date"], f["name"]) == (other, 1300, "2026-06-10", "Sold 9 NVDA")
+    assert only_sale(client)["account_name"] == "Savings"
+
+    put_sale(client, sale_id, account_id=None)                         # unlink it: income goes away
+    assert flows(client) == [] and only_sale(client)["account_id"] is None
+
+
+def test_editing_a_sale_is_validated_and_private(env):
+    client, _, _ = env
+    acct = make_account(client)
+    h = add_holding(client, item(client, "NVDA")["id"], 10, 1000).json()["holdings"][0]
+    sell(client, h["id"], account_id=acct)
+    sale_id = only_sale(client)["id"]
+    assert put_sale(client, sale_id, sold_on="2025-12-31").status_code == 422
+    assert put_sale(client, sale_id, shares="0").status_code == 422
+    assert put_sale(client, sale_id, account_id=acct, proceeds="0").status_code == 422
+    assert put_sale(client, sale_id, account_id=99999).status_code == 400
+    assert put_sale(client, sale_id, user="user-b").status_code == 404
+    assert put_sale(client, 99999).status_code == 404
+    assert only_sale(client)["proceeds"] == 1250.75 and flows(client)[0]["amount"] == 1250.75  # nothing changed
